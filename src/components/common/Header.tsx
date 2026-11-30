@@ -10,6 +10,7 @@ import { getSupabaseBrowserClient } from '@/lib/supabaseClient';
 import { Camera, Bike, Dog, Mountain, Package, Zap, Video, Truck, Minus, Plus, Trash2, ArrowRight } from 'lucide-react';
 import { globalMessages } from '@/messages/globalMessages';
 import MarqueeBanner from '@/app/homepage/components/MarqueeBanner';
+import { PovLogoMark, useCampaign } from '@/components/campaign/CampaignProvider';
 import type { HeroMarqueeConfig } from '@/lib/hero/heroConfig';
 
 interface HeaderProps {
@@ -175,6 +176,8 @@ const Header = ({ isAdminMode = false, marqueeConfig }: HeaderProps) => {
   }
 
   const { nav, mobileMenu, cart, header } = globalMessages;
+  const { campaign, active: hasActiveCampaign, preset: campaignPreset } = useCampaign();
+  const campaignLabel = campaign.badgeText || campaignPreset.defaultBadge || 'OFERTAS';
 
   return (
     <>
@@ -187,17 +190,38 @@ const Header = ({ isAdminMode = false, marqueeConfig }: HeaderProps) => {
         <div className="max-w-[1400px] mx-auto">
           <div className={`flex items-center justify-between px-4 lg:px-6 transition-all duration-200 ${scrolled ? 'h-14' : 'h-16'}`}>
             
-            <Link href="/homepage" className="flex items-center gap-3 hover:opacity-80 transition-opacity" onClick={handleNavigate}>
-              <div className="relative w-10 h-10">
-                 <Image src="/icon.png" alt="POV Store Logo" width={40} height={40} className="object-contain" priority />
-              </div>
-              <div className="flex flex-col">
-                <span className="text-lg font-black text-white tracking-tight">{header.brand}</span>
-                <span className="text-[10px] text-neutral-400 font-bold uppercase tracking-widest leading-none">{header.country}</span>
-              </div>
-            </Link>
+            <div className="flex items-center gap-2.5 sm:gap-3">
+              <Link href="/homepage" className="flex items-center gap-3 hover:opacity-80 transition-opacity" onClick={handleNavigate}>
+                <div className="relative w-9 h-9 flex-shrink-0 flex items-center justify-center">
+                  <PovLogoMark className="w-9 h-9" />
+                </div>
+                <div className="flex flex-col">
+                  <span className="text-lg font-black text-white tracking-tight leading-tight">{header.brand}</span>
+                  <span className="text-[10px] text-neutral-400 font-bold uppercase tracking-widest leading-none">{header.country}</span>
+                </div>
+              </Link>
+
+              {hasActiveCampaign && campaign.showHeaderBadge && campaignLabel && (
+                <Link
+                  href="/ofertas"
+                  onClick={handleNavigate}
+                  className={`inline-flex items-center px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md text-[9px] sm:text-[10px] font-black uppercase tracking-wider -rotate-2 hover:rotate-0 transition-transform whitespace-nowrap ${campaignPreset.badgeClass}`}
+                >
+                  {campaignLabel}
+                </Link>
+              )}
+            </div>
 
             <nav className="hidden md:flex items-center gap-8">
+              {hasActiveCampaign && campaign.showNavLink && (
+                <Link
+                  href="/ofertas"
+                  onClick={handleNavigate}
+                  className={`text-sm font-black tracking-wide uppercase transition-colors ${campaignPreset.navLinkClass}`}
+                >
+                  {campaignLabel}
+                </Link>
+              )}
               
               <div 
                 className="relative h-16 flex items-center"
@@ -319,6 +343,16 @@ const Header = ({ isAdminMode = false, marqueeConfig }: HeaderProps) => {
           </div>
           
           <nav className="flex-1 overflow-y-auto p-6 space-y-3">
+            {hasActiveCampaign && campaign.showNavLink && (
+              <Link
+                href="/ofertas"
+                onClick={handleNavigate}
+                className={`flex items-center justify-between p-4 rounded-2xl font-black uppercase tracking-wider text-sm ${campaignPreset.badgeClass}`}
+              >
+                <span>{campaignLabel}</span>
+                <span aria-hidden="true">→</span>
+              </Link>
+            )}
             
             <div className="space-y-2">
               <button 

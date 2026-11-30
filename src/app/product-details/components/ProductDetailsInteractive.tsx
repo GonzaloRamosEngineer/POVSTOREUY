@@ -20,6 +20,7 @@ import ProductStickyNav from './ProductStickyNav';
 import { getSupabaseBrowserClient } from '@/lib/supabaseClient';
 import { upsertCartItem } from '@/lib/cart';
 import Icon from '@/components/ui/AppIcon';
+import { useCampaign } from '@/components/campaign/CampaignProvider';
 import {
   buildProductsLookup,
   computePackEffectiveStock,
@@ -109,6 +110,7 @@ export default function ProductDetailsInteractive({
   const searchParams = useSearchParams();
   const supabase = getSupabaseBrowserClient();
   const product = productInitial;
+  const { preset: campaignPreset } = useCampaign();
 
   const [dbPacks, setDbPacks] = useState<ProductPack[]>([]);
   const [selectedPack, setSelectedPack] = useState<ProductPack | null>(null);
@@ -248,6 +250,10 @@ export default function ProductDetailsInteractive({
     currentOriginalPrice && currentOriginalPrice > currentDisplayPrice
       ? Math.round(currentOriginalPrice - currentDisplayPrice)
       : 0;
+  const discountPercent =
+    currentOriginalPrice && currentOriginalPrice > currentDisplayPrice
+      ? Math.round(((currentOriginalPrice - currentDisplayPrice) / currentOriginalPrice) * 100)
+      : 0;
 
   const currentName = selectedPack ? `${product.name} — ${selectedPack.name}` : product.name;
   // Si el producto tiene packs, no repetimos el tagline largo del pack debajo del H1
@@ -328,14 +334,6 @@ export default function ProductDetailsInteractive({
 
   return (
     <>
-      <ProductStickyNav
-        productName={currentName}
-        productPrice={currentDisplayPrice}
-        productImage={currentImage}
-        averageRating={currentRating}
-        totalReviews={currentReviewCount}
-      />
-
       <div ref={topRef} className="max-w-6xl mx-auto px-4 pt-4 sm:pt-6 pb-8 sm:pb-12">
         {/* BREADCRUMB COMPACTO */}
         <div className="mb-4 sm:mb-6 space-y-1">
@@ -370,6 +368,7 @@ export default function ProductDetailsInteractive({
               key={selectedPack?.id || 'main'}
               images={dynamicGallery}
               productName={product.name}
+              discountPercent={discountPercent}
             />
           </div>
 
@@ -378,7 +377,9 @@ export default function ProductDetailsInteractive({
             {/* Eyebrow + Rating */}
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-red-600">
+                <span
+                  className={`text-[11px] font-extrabold uppercase tracking-[0.14em] ${campaignPreset.accentTextClass}`}
+                >
                   POV Store Uruguay
                 </span>
 
@@ -484,7 +485,7 @@ export default function ProductDetailsInteractive({
             {dbPacks.length > 0 && (
               <div className="space-y-3">
                 <div className="flex items-center gap-2">
-                  <span className="w-1 h-4 bg-red-600 rounded-full" />
+                  <span className={`w-1 h-4 rounded-full ${campaignPreset.accentBgClass}`} />
                   <h2 className="text-xs font-extrabold uppercase tracking-[0.14em] text-neutral-900">
                     Elegí tu kit
                   </h2>
@@ -503,7 +504,7 @@ export default function ProductDetailsInteractive({
                         key={pack.id}
                         className={`rounded-2xl border transition-all duration-200 ${
                           isSelected
-                            ? 'border-red-600 bg-white ring-2 ring-red-600/15 shadow-sm'
+                            ? `bg-white shadow-sm ${campaignPreset.accentSelectedCardClass}`
                             : 'border-neutral-200 bg-neutral-50/60 hover:border-neutral-300'
                         }`}
                       >
@@ -515,12 +516,16 @@ export default function ProductDetailsInteractive({
                           <div className="flex items-start justify-between gap-3">
                             <div className="flex items-start gap-2.5 min-w-0">
                               <span
-                                className={`mt-0.5 w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${
-                                  isSelected ? 'border-red-600' : 'border-neutral-300'
-                                }`}
+                                className="mt-0.5 w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0"
+                                style={{
+                                  borderColor: isSelected ? campaignPreset.accentHex : '#D4D4D4',
+                                }}
                               >
                                 {isSelected && (
-                                  <span className="w-2 h-2 rounded-full bg-red-600" />
+                                  <span
+                                    className="w-2 h-2 rounded-full"
+                                    style={{ backgroundColor: campaignPreset.accentHex }}
+                                  />
                                 )}
                               </span>
                               <div className="min-w-0">
@@ -630,7 +635,7 @@ export default function ProductDetailsInteractive({
                 className={`flex-1 h-12 rounded-full font-extrabold uppercase tracking-wider text-xs sm:text-sm transition-all flex items-center justify-center gap-2 ${
                   currentStock <= 0
                     ? 'bg-neutral-200 text-neutral-400 cursor-not-allowed'
-                    : 'bg-red-600 hover:bg-red-700 active:scale-[0.98] text-white shadow-md shadow-red-600/20'
+                    : `active:scale-[0.98] shadow-md ${campaignPreset.ctaClass}`
                 }`}
               >
                 {currentStock <= 0
@@ -644,28 +649,28 @@ export default function ProductDetailsInteractive({
             {/* 4 MICRO-BENEFICIOS LIMPIOS (estilo TuRación adaptado a POV) */}
             <div className="space-y-2 pt-1">
               <div className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-neutral-50 border border-neutral-100 text-xs text-neutral-700">
-                <Truck className="w-4 h-4 text-red-600 flex-shrink-0" />
+                <Truck className={`w-4 h-4 flex-shrink-0 ${campaignPreset.accentTextClass}`} />
                 <span>
                   <strong className="text-neutral-900">Envío gratis</strong> desde $U 2.000 a todo
                   Uruguay · Despacho en 24 h
                 </span>
               </div>
               <div className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-neutral-50 border border-neutral-100 text-xs text-neutral-700">
-                <CreditCard className="w-4 h-4 text-red-600 flex-shrink-0" />
+                <CreditCard className={`w-4 h-4 flex-shrink-0 ${campaignPreset.accentTextClass}`} />
                 <span>
                   <strong className="text-neutral-900">Pago seguro</strong> · Mercado Pago hasta 12
                   cuotas o transferencia
                 </span>
               </div>
               <div className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-neutral-50 border border-neutral-100 text-xs text-neutral-700">
-                <ShieldCheck className="w-4 h-4 text-red-600 flex-shrink-0" />
+                <ShieldCheck className={`w-4 h-4 flex-shrink-0 ${campaignPreset.accentTextClass}`} />
                 <span>
                   <strong className="text-neutral-900">Garantía oficial</strong> y cambios sin
                   vueltas
                 </span>
               </div>
               <div className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-neutral-50 border border-neutral-100 text-xs text-neutral-700">
-                <MessageCircle className="w-4 h-4 text-red-600 flex-shrink-0" />
+                <MessageCircle className={`w-4 h-4 flex-shrink-0 ${campaignPreset.accentTextClass}`} />
                 <span>
                   <strong className="text-neutral-900">Soporte por WhatsApp 24/7</strong> antes y
                   después de tu compra

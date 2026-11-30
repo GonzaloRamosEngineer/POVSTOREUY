@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import ProductCard, { ProductCardProps } from './ProductCard';
+import { useCampaign } from '@/components/campaign/CampaignProvider';
 
 interface KitCarouselSectionProps {
   id?: string;
@@ -14,7 +15,7 @@ interface KitCarouselSectionProps {
   onAddToCart?: (productId: string, quantity?: number) => void;
 }
 
-function renderAccentTitle(title: string) {
+function renderAccentTitle(title: string, accentClass: string) {
   const parts = title.trim().split(/\s+/);
   if (parts.length < 2) {
     return <span>{title}</span>;
@@ -24,7 +25,7 @@ function renderAccentTitle(title: string) {
   return (
     <>
       <span>{lead} </span>
-      <span className="text-red-600 italic">{accent}</span>
+      <span className={`${accentClass} italic`}>{accent}</span>
     </>
   );
 }
@@ -37,6 +38,7 @@ export default function KitCarouselSection({
   items,
   onAddToCart,
 }: KitCarouselSectionProps) {
+  const { preset: campaignPreset } = useCampaign();
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const [paused, setPaused] = useState(false);
   const resumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -94,7 +96,7 @@ export default function KitCarouselSection({
       <div className="flex items-center gap-4 mb-5">
         <div className="flex-shrink-0">
           <h2 className="text-xl sm:text-2xl md:text-[26px] font-black uppercase tracking-tight text-neutral-900 leading-none">
-            {renderAccentTitle(title)}
+            {renderAccentTitle(title, campaignPreset.accentTextClass)}
           </h2>
           {subtitle && (
             <p className="text-xs text-neutral-500 mt-1 hidden sm:block">{subtitle}</p>

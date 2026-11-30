@@ -4,6 +4,10 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import AppImage from '@/components/ui/AppImage';
 import Icon from '@/components/ui/AppIcon';
+import {
+  CampaignDiscountSeal,
+  useCampaign,
+} from '@/components/campaign/CampaignProvider';
 
 interface GalleryImage {
   id: string;
@@ -15,9 +19,15 @@ interface GalleryImage {
 interface ProductGalleryProps {
   images: GalleryImage[];
   productName: string;
+  discountPercent?: number;
 }
 
-export default function ProductGallery({ images = [], productName }: ProductGalleryProps) {
+export default function ProductGallery({
+  images = [],
+  productName,
+  discountPercent = 0,
+}: ProductGalleryProps) {
+  const { campaign, active: hasActiveCampaign } = useCampaign();
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
@@ -108,6 +118,11 @@ export default function ProductGallery({ images = [], productName }: ProductGall
           className="relative bg-white border border-neutral-200/80 rounded-2xl overflow-hidden aspect-square p-2 sm:p-4 group shadow-sm cursor-zoom-in flex items-center justify-center"
           onClick={() => selectedImage.type === 'image' && openLightbox(safeIndex)}
         >
+          {hasActiveCampaign && campaign.showProductSeal && discountPercent >= 5 && (
+            <div className="absolute top-3 left-3 z-20">
+              <CampaignDiscountSeal discountPercent={discountPercent} size="md" />
+            </div>
+          )}
           {selectedImage.type === 'video' ? (
             <div
               className="w-full h-full flex items-center justify-center bg-gray-50"

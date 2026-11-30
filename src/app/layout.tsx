@@ -5,7 +5,9 @@ import Header from '@/components/common/Header';
 import Footer from '@/components/common/Footer';
 import WhatsAppButton from '@/components/common/WhatsAppButton';
 import MetaPixel from '@/components/analytics/MetaPixel';
+import { CampaignProvider } from '@/components/campaign/CampaignProvider';
 import { getHeroConfig } from '@/lib/hero/getHeroConfig';
+import { isCampaignActive } from '@/lib/hero/heroConfig';
 
 // <-- AGREGAMOS LA IMPORTACIÓN DEL TOASTER AQUÍ -->
 import { Toaster } from 'react-hot-toast';
@@ -52,26 +54,32 @@ export default async function RootLayout({
   const hasMarquee = Boolean(
     heroConfig.marquee?.enabled && heroConfig.marquee.messages.length > 0
   );
+  const activeCampaignId = isCampaignActive(heroConfig.campaign)
+    ? heroConfig.campaign.preset
+    : 'default';
 
   return (
     <html lang="es" suppressHydrationWarning>
       <body
         suppressHydrationWarning
+        data-campaign={activeCampaignId}
         className="bg-[#F9F9F9] text-gray-900 min-h-screen flex flex-col font-sans"
       >
-        <MetaPixel />
-        <Header marqueeConfig={heroConfig.marquee} />
-        
-        <main className={`flex-grow ${hasMarquee ? 'pt-[102px]' : 'pt-16'}`}>
-            {children}
-        </main>
+        <CampaignProvider campaign={heroConfig.campaign}>
+          <MetaPixel />
+          <Header marqueeConfig={heroConfig.marquee} />
+          
+          <main className={`flex-grow ${hasMarquee ? 'pt-[102px]' : 'pt-16'}`}>
+              {children}
+          </main>
 
-        <Footer />
-        
-        {/* <-- AGREGAMOS EL COMPONENTE TOASTER AQUÍ --> */}
-        <Toaster position="bottom-right" />
-        
-        <WhatsAppButton />
+          <Footer />
+          
+          {/* <-- AGREGAMOS EL COMPONENTE TOASTER AQUÍ --> */}
+          <Toaster position="bottom-right" />
+          
+          <WhatsAppButton />
+        </CampaignProvider>
       </body>
     </html>
   );

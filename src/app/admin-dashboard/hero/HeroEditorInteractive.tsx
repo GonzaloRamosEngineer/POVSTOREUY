@@ -11,6 +11,7 @@ import {
   ChevronDown,
   ExternalLink,
   Film,
+  GripVertical,
   Image as ImageIcon,
   Info,
   Landmark,
@@ -31,6 +32,7 @@ import {
 import MarqueeBanner from '@/app/homepage/components/MarqueeBanner';
 import ShowcaseEditorTab from './ShowcaseEditorTab';
 import ActivitiesEditorTab from './ActivitiesEditorTab';
+import CampaignEditorTab from './CampaignEditorTab';
 import { adminFetch, AdminFetchError } from '@/lib/api/adminFetch';
 import {
   DEFAULT_HERO_CONFIG,
@@ -144,6 +146,8 @@ function configsEqual(a: HeroConfig, b: HeroConfig): boolean {
         s.mediaType === b.slides[i]?.mediaType &&
         s.mediaUrl === b.slides[i]?.mediaUrl &&
         (s.mobileMediaUrl || '') === (b.slides[i]?.mobileMediaUrl || '') &&
+        (s.mediaFit || 'cover') === (b.slides[i]?.mediaFit || 'cover') &&
+        (s.mediaPosition || 'center') === (b.slides[i]?.mediaPosition || 'center') &&
         s.showTextOverlay === b.slides[i]?.showTextOverlay &&
         s.title === b.slides[i]?.title &&
         s.subtitle === b.slides[i]?.subtitle &&
@@ -184,7 +188,15 @@ function configsEqual(a: HeroConfig, b: HeroConfig): boolean {
         it.imageUrl === b.activities.items[i]?.imageUrl &&
         it.color === b.activities.items[i]?.color &&
         it.href === b.activities.items[i]?.href
-    )
+    ) &&
+    a.campaign.preset === b.campaign.preset &&
+    a.campaign.badgeText === b.campaign.badgeText &&
+    a.campaign.pageTitle === b.campaign.pageTitle &&
+    a.campaign.pageSubtitle === b.campaign.pageSubtitle &&
+    a.campaign.showHeaderBadge === b.campaign.showHeaderBadge &&
+    a.campaign.showProductSeal === b.campaign.showProductSeal &&
+    a.campaign.showNavLink === b.campaign.showNavLink &&
+    (a.campaign.endsAt || '') === (b.campaign.endsAt || '')
   );
 }
 
@@ -198,8 +210,10 @@ export default function HeroEditorInteractive() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [tableReady, setTableReady] = useState(true);
   const [previewMode, setPreviewMode] = useState<'desktop' | 'mobile'>('desktop');
-  const [activeTab, setActiveTab] = useState<'hero' | 'activities' | 'showcase'>('hero');
+  const [activeTab, setActiveTab] = useState<'hero' | 'activities' | 'showcase' | 'campaign'>('hero');
   const [activeSlideIdx, setActiveSlideIdx] = useState(0);
+  const [draggedSlideIdx, setDraggedSlideIdx] = useState<number | null>(null);
+  const [dragOverSlideIdx, setDragOverSlideIdx] = useState<number | null>(null);
   const [uploadingMobile, setUploadingMobile] = useState(false);
   const [showSafeZone, setShowSafeZone] = useState(false);
   const [showAdvancedUrl, setShowAdvancedUrl] = useState(false);
@@ -259,6 +273,28 @@ export default function HeroEditorInteractive() {
       slides: [...(prev.slides?.length ? prev.slides : [DEFAULT_HERO_SLIDE]), newSlide],
     }));
     setActiveSlideIdx(nextIdx);
+  };
+
+  const reorderSlides = (fromIdx: number, toIdx: number) => {
+    if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || toIdx >= slides.length) return;
+    setConfig((prev) => {
+      const currentSlides =
+        prev.slides && prev.slides.length > 0 ? [...prev.slides] : [DEFAULT_HERO_SLIDE];
+      const [moved] = currentSlides.splice(fromIdx, 1);
+      currentSlides.splice(toIdx, 0, moved);
+      const first = currentSlides[0];
+      return {
+        ...prev,
+        slides: currentSlides,
+        mediaType: first.mediaType,
+        mediaUrl: first.mediaUrl,
+        title: first.title || prev.title,
+        subtitle: first.subtitle || prev.subtitle,
+        ctaLabel: first.ctaLabel || prev.ctaLabel,
+        overlayOpacity: first.overlayOpacity,
+      };
+    });
+    setActiveSlideIdx(toIdx);
   };
 
   const removeActiveSlide = () => {
@@ -626,9 +662,33 @@ export default function HeroEditorInteractive() {
         >
           Mirá cómo graba (Reels / Videos)
         </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('campaign')}
+          className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors ${
+            activeTab === 'campaign'
+              ? 'bg-neutral-900 text-white shadow-sm'
+              : 'text-neutral-600 hover:text-neutral-900'
+          }`}
+        >
+          Campañas / Modos
+        </button>
       </div>
 
-      {activeTab === 'activities' ? (
+      {activeTab === 'campaign' ? (
+        <CampaignEditorTab
+          campaign={config.campaign}
+          onChange={(nextCampaign) =>
+            setConfig((prev) => ({ ...prev, campaign: nextCampaign }))
+          }
+          onSyncMarqueeTheme={(nextTheme) =>
+            setConfig((prev) => ({
+              ...prev,
+              marquee: { ...prev.marquee, theme: nextTheme },
+            }))
+          }
+        />
+      ) : activeTab === 'activities' ? (
         <ActivitiesEditorTab
           activities={config.activities}
           onChange={(nextActivities) =>
@@ -737,7 +797,9 @@ export default function HeroEditorInteractive() {
                 {/* Hero Area (Preview matches new TuRación-style dark rounded hero) */}
                 <div className="bg-[#0B0C10] p-2.5 space-y-2.5">
                   <div
-                    className={`relative w-full rounded-xl overflow-hidden flex items-center justify-center text-center bg-neutral-900 border border-white/10 ${
+                    className={`relative w-full rounded-xl overflow-hidden flex items-center justify-center text-center border border-white/10 ${
+                      activeSlide.mediaFit === 'contain' ? 'bg-black' : 'bg-neutral-900'
+                    } ${
                       previewMode === 'mobile' ? 'aspect-square' : 'aspect-[16/5.4] min-h-[210px]'
                     }`}
                   >
@@ -757,7 +819,17 @@ export default function HeroEditorInteractive() {
                               });
                             }
                           }}
-                          className="object-cover"
+                          className={`${
+                            activeSlide.mediaFit === 'contain'
+                              ? 'object-contain bg-[#0B0C10]'
+                              : 'object-cover'
+                          } ${
+                            activeSlide.mediaPosition === 'top'
+                              ? 'object-top'
+                              : activeSlide.mediaPosition === 'bottom'
+                              ? 'object-bottom'
+                              : 'object-center'
+                          }`}
                         />
                       ) : (
                         <video
@@ -776,7 +848,17 @@ export default function HeroEditorInteractive() {
                               });
                             }
                           }}
-                          className="w-full h-full object-cover"
+                          className={`w-full h-full ${
+                            activeSlide.mediaFit === 'contain'
+                              ? 'object-contain bg-[#0B0C10]'
+                              : 'object-cover'
+                          } ${
+                            activeSlide.mediaPosition === 'top'
+                              ? 'object-top'
+                              : activeSlide.mediaPosition === 'bottom'
+                              ? 'object-bottom'
+                              : 'object-center'
+                          }`}
                         >
                           <source
                             src={previewUrl}
@@ -962,8 +1044,13 @@ export default function HeroEditorInteractive() {
                   </div>
                   <ul className="text-xs text-neutral-600 space-y-1.5 leading-relaxed">
                     <li>
-                      <strong className="text-neutral-900">Tamaño ideal:</strong> 1920 × 1080 px
-                      (horizontal 16:9).
+                      <strong className="text-neutral-900">Desktop (llenar completo):</strong> 1920 ×
+                      620 px (panorámico ~3:1). Si subís 16:9 (1600×900), usá{' '}
+                      <em>Encajar completa</em>.
+                    </li>
+                    <li>
+                      <strong className="text-neutral-900">Celular (opcional):</strong> 1080 × 1080
+                      px (cuadrado 1:1).
                     </li>
                     <li>
                       <strong className="text-neutral-900">Formatos:</strong> JPG, PNG o WebP
@@ -1037,33 +1124,86 @@ export default function HeroEditorInteractive() {
             <div className="flex flex-wrap items-center gap-2">
               {slides.map((s, idx) => {
                 const active = idx === safeSlideIdx;
+                const isDragOver = dragOverSlideIdx === idx && draggedSlideIdx !== idx;
                 return (
                   <button
                     key={s.id || idx}
                     type="button"
+                    draggable={slides.length > 1}
+                    onDragStart={() => setDraggedSlideIdx(idx)}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setDragOverSlideIdx(idx);
+                    }}
+                    onDragLeave={() => setDragOverSlideIdx(null)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      if (draggedSlideIdx !== null) {
+                        reorderSlides(draggedSlideIdx, idx);
+                      }
+                      setDraggedSlideIdx(null);
+                      setDragOverSlideIdx(null);
+                    }}
+                    onDragEnd={() => {
+                      setDraggedSlideIdx(null);
+                      setDragOverSlideIdx(null);
+                    }}
                     onClick={() => setActiveSlideIdx(idx)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                    title={slides.length > 1 ? 'Arrastrá para cambiar el orden' : undefined}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
+                      slides.length > 1 ? 'cursor-grab active:cursor-grabbing' : ''
+                    } ${
                       active
                         ? 'bg-neutral-900 text-white border-neutral-900'
                         : 'bg-neutral-50 text-neutral-700 border-neutral-200 hover:bg-neutral-100'
-                    }`}
+                    } ${isDragOver ? 'ring-2 ring-red-500 scale-105' : ''}`}
                   >
-                    Slide {idx + 1}
+                    {slides.length > 1 && (
+                      <GripVertical className="w-3.5 h-3.5 opacity-50 flex-shrink-0" />
+                    )}
+                    <span>Slide {idx + 1}</span>
                   </button>
                 );
               })}
 
               {slides.length > 1 && (
-                <button
-                  type="button"
-                  onClick={removeActiveSlide}
-                  className="ml-auto inline-flex items-center gap-1 text-xs font-medium text-neutral-400 hover:text-red-600 transition-colors"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  Quitar slide {safeSlideIdx + 1}
-                </button>
+                <div className="ml-auto flex items-center gap-2">
+                  <div className="inline-flex items-center rounded-lg border border-neutral-200 bg-neutral-50 overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => reorderSlides(safeSlideIdx, safeSlideIdx - 1)}
+                      disabled={safeSlideIdx === 0}
+                      title="Mover slide a la izquierda"
+                      className="px-2 py-1 text-xs font-bold text-neutral-600 hover:bg-neutral-200/70 disabled:opacity-30"
+                    >
+                      ←
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => reorderSlides(safeSlideIdx, safeSlideIdx + 1)}
+                      disabled={safeSlideIdx === slides.length - 1}
+                      title="Mover slide a la derecha"
+                      className="px-2 py-1 text-xs font-bold text-neutral-600 hover:bg-neutral-200/70 disabled:opacity-30 border-l border-neutral-200"
+                    >
+                      →
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={removeActiveSlide}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-neutral-400 hover:text-red-600 transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Quitar
+                  </button>
+                </div>
               )}
             </div>
+            {slides.length > 1 && (
+              <p className="text-[11px] text-neutral-400">
+                Tip: arrastrá un slide sobre otro (o usá ← →) para elegir cuál aparece primero.
+              </p>
+            )}
           </div>
 
           {/* CARD 1: MEDIA UPLOAD */}
@@ -1156,6 +1296,72 @@ export default function HeroEditorInteractive() {
                 <span>{lastUploadSummary.message}</span>
               </div>
             )}
+
+            {/* Ajuste y encuadre del fondo */}
+            <div className="rounded-xl bg-neutral-50 border border-neutral-200/80 p-3.5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-bold text-neutral-800">Ajuste de imagen</p>
+                  <p className="text-[11px] text-neutral-500">
+                    Si tu banner tiene texto y se corta arriba/abajo, usá <strong>Encajar completa</strong>.
+                  </p>
+                </div>
+                <div className="inline-flex rounded-lg border border-neutral-200 bg-white p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => updateActiveSlide({ mediaFit: 'cover' })}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors ${
+                      (activeSlide.mediaFit || 'cover') === 'cover'
+                        ? 'bg-neutral-900 text-white'
+                        : 'text-neutral-600 hover:text-neutral-900'
+                    }`}
+                  >
+                    Llenar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateActiveSlide({ mediaFit: 'contain' })}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors ${
+                      activeSlide.mediaFit === 'contain'
+                        ? 'bg-neutral-900 text-white'
+                        : 'text-neutral-600 hover:text-neutral-900'
+                    }`}
+                  >
+                    Encajar completa
+                  </button>
+                </div>
+              </div>
+
+              {(activeSlide.mediaFit || 'cover') === 'cover' && (
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-neutral-200/70">
+                  <span className="text-[11px] font-semibold text-neutral-600">
+                    Posición vertical del recorte
+                  </span>
+                  <div className="inline-flex rounded-lg border border-neutral-200 bg-white p-0.5">
+                    {(
+                      [
+                        { id: 'top', label: 'Arriba' },
+                        { id: 'center', label: 'Centro' },
+                        { id: 'bottom', label: 'Abajo' },
+                      ] as const
+                    ).map((pos) => (
+                      <button
+                        key={pos.id}
+                        type="button"
+                        onClick={() => updateActiveSlide({ mediaPosition: pos.id })}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors ${
+                          (activeSlide.mediaPosition || 'center') === pos.id
+                            ? 'bg-neutral-900 text-white'
+                            : 'text-neutral-600 hover:text-neutral-900'
+                        }`}
+                      >
+                        {pos.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
 
             {/* Versión dedicada para Celular (1:1 opcional) */}
             <div className="rounded-xl bg-neutral-50 border border-neutral-200/80 p-3.5 space-y-2">

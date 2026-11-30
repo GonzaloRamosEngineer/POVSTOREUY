@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
+import { useCampaign } from '@/components/campaign/CampaignProvider';
 import DynamicStoryRenderer, {
   StoryBlock,
 } from '@/app/product-details/components/DynamicStoryRenderer';
@@ -65,6 +66,7 @@ export default function ProductTabsSection({
   faqs,
 }: ProductTabsSectionProps) {
   const [activeTab, setActiveTab] = useState<TabKey>('description');
+  const { preset: campaignPreset } = useCampaign();
 
   const featureList = normalizeFeatures(features);
   const hasSpecs = Boolean(
@@ -131,7 +133,9 @@ export default function ProductTabsSection({
               >
                 {tab.label}
                 {active && (
-                  <span className="absolute inset-x-3 sm:inset-x-4 bottom-0 h-[2.5px] bg-red-600 rounded-full" />
+                  <span
+                    className={`absolute inset-x-3 sm:inset-x-4 bottom-0 h-[2.5px] rounded-full ${campaignPreset.accentBgClass}`}
+                  />
                 )}
               </button>
             );

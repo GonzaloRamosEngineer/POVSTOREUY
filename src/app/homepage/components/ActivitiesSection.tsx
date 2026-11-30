@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { Camera } from 'lucide-react';
 import AppImage from '@/components/ui/AppImage';
+import { useCampaign } from '@/components/campaign/CampaignProvider';
 import {
   ActivityCardColor,
   DEFAULT_ACTIVITIES_CONFIG,
@@ -64,6 +65,8 @@ export default function ActivitiesSection({
     return null;
   }
 
+  const { preset: campaignPreset } = useCampaign();
+
   const count = config.items.length;
   const gridColsClass = compact
     ? count <= 4
@@ -93,8 +96,13 @@ export default function ActivitiesSection({
       <div className={compact ? 'mb-3' : 'mb-5 sm:mb-6'}>
         {config.eyebrow && (
           <div className="flex items-center gap-2 mb-1.5">
-            <span className="w-5 h-0.5 bg-red-600 rounded-full" aria-hidden="true" />
-            <span className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-red-600">
+            <span
+              className={`w-5 h-0.5 rounded-full ${campaignPreset.accentBgClass}`}
+              aria-hidden="true"
+            />
+            <span
+              className={`text-[11px] font-extrabold uppercase tracking-[0.14em] ${campaignPreset.accentTextClass}`}
+            >
               {config.eyebrow}
             </span>
           </div>

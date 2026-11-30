@@ -3,6 +3,7 @@ import {
   DEFAULT_HERO_CONFIG,
   DEFAULT_MARQUEE_CONFIG,
   DEFAULT_SHOWCASE_CONFIG,
+  isCampaignActive,
   normalizeHeroConfig,
   parseVideoSource,
   validateHeroPayload,
@@ -145,5 +146,32 @@ describe('heroConfig', () => {
       color: 'charcoal',
       href: '#packs-section',
     });
+  });
+
+  it('normaliza campañas y respeta fecha de vencimiento', () => {
+    const bf = normalizeHeroConfig({
+      campaign: {
+        preset: 'black-friday',
+        badgeText: '  BLACK WEEKEND  ',
+        endsAt: '2099-12-31',
+      },
+    });
+    expect(bf.campaign.preset).toBe('black-friday');
+    expect(bf.campaign.badgeText).toBe('BLACK WEEKEND');
+    expect(isCampaignActive(bf.campaign)).toBe(true);
+
+    const expired = normalizeHeroConfig({
+      campaign: {
+        preset: 'navidad',
+        endsAt: '2020-01-01',
+      },
+    });
+    expect(isCampaignActive(expired.campaign)).toBe(false);
+
+    const invalidPreset = normalizeHeroConfig({
+      campaign: { preset: 'unknown-mode' },
+    });
+    expect(invalidPreset.campaign.preset).toBe('default');
+    expect(isCampaignActive(invalidPreset.campaign)).toBe(false);
   });
 });

@@ -5,6 +5,10 @@ import Link from 'next/link';
 import { Minus, Plus } from 'lucide-react';
 import AppImage from '@/components/ui/AppImage';
 import Icon from '@/components/ui/AppIcon';
+import {
+  CampaignDiscountSeal,
+  useCampaign,
+} from '@/components/campaign/CampaignProvider';
 
 export interface ProductCardProps {
   id: string;
@@ -38,10 +42,15 @@ const ProductCard = ({
   const isSoldOut = safeStock === 0;
   const isLowStock = !isSoldOut && safeStock <= 5;
   const [qty, setQty] = useState(1);
+  const { campaign, active: hasActiveCampaign, preset: campaignPreset } = useCampaign();
 
   const savingsAmount =
     originalPrice && originalPrice > price
       ? Math.round(originalPrice - price)
+      : 0;
+  const discountPercent =
+    originalPrice && originalPrice > price
+      ? Math.round(((originalPrice - price) / originalPrice) * 100)
       : 0;
 
   const productUrl = `/products/${slug}`;
@@ -66,7 +75,7 @@ const ProductCard = ({
 
   return (
     <article className="group bg-white rounded-2xl overflow-hidden border border-neutral-200/70 shadow-[0_2px_12px_rgba(0,0,0,0.04)] hover:shadow-[0_10px_28px_rgba(0,0,0,0.09)] hover:border-neutral-300/80 transition-all duration-200 flex flex-col h-full">
-      {/* IMAGEN 1:1 LIMPIA ENMARCADA (sin overlays ni pills encima; object-contain evita recortes) */}
+      {/* IMAGEN 1:1 LIMPIA ENMARCADA (en modo campaña activo puede mostrar moñete de descuento) */}
       <Link href={productUrl} className="block p-2.5 pb-0">
         <div className="relative aspect-square rounded-xl bg-white overflow-hidden flex items-center justify-center">
           <AppImage
@@ -74,6 +83,11 @@ const ProductCard = ({
             alt={alt}
             className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-500 ease-out"
           />
+          {hasActiveCampaign && campaign.showProductSeal && discountPercent >= 5 && (
+            <div className="absolute top-1.5 left-1.5 z-10">
+              <CampaignDiscountSeal discountPercent={discountPercent} size="sm" />
+            </div>
+          )}
         </div>
       </Link>
 
@@ -174,7 +188,7 @@ const ProductCard = ({
               <button
                 type="button"
                 onClick={handleAdd}
-                className="flex-1 h-9 px-2.5 bg-red-600 hover:bg-red-700 active:scale-[0.98] text-white text-[11px] sm:text-xs font-extrabold rounded-xl uppercase tracking-wider transition-all shadow-sm"
+                className={`flex-1 h-9 px-2.5 active:scale-[0.98] text-[11px] sm:text-xs font-extrabold rounded-xl uppercase tracking-wider transition-all shadow-sm ${campaignPreset.ctaClass}`}
               >
                 Agregar
               </button>
@@ -182,7 +196,7 @@ const ProductCard = ({
           ) : (
             <Link
               href={productUrl}
-              className="w-full h-9 px-3 bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold rounded-xl uppercase tracking-wider transition-colors flex items-center justify-center"
+              className={`w-full h-9 px-3 text-xs font-extrabold rounded-xl uppercase tracking-wider transition-colors flex items-center justify-center ${campaignPreset.ctaClass}`}
             >
               Ver kit
             </Link>

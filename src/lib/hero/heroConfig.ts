@@ -1,6 +1,8 @@
 import { adminHeroMessages } from '@/messages/adminHeroMessages';
 
 export type HeroMediaType = 'video' | 'image';
+export type HeroMediaFit = 'cover' | 'contain';
+export type HeroMediaPosition = 'center' | 'top' | 'bottom';
 export type MarqueeTheme = 'dark-red' | 'dark-gold' | 'brand-red';
 
 export interface HeroMarqueeMessage {
@@ -56,11 +58,197 @@ export interface HomeActivitiesConfig {
   items: ActivityCardItem[];
 }
 
+export type CampaignPresetId = 'default' | 'black-friday' | 'navidad' | 'cyber' | 'verano';
+
+export interface HomeCampaignConfig {
+  preset: CampaignPresetId;
+  badgeText: string;
+  pageTitle: string;
+  pageSubtitle: string;
+  showHeaderBadge: boolean;
+  showProductSeal: boolean;
+  showNavLink: boolean;
+  endsAt?: string;
+}
+
+export const VALID_CAMPAIGN_PRESETS: CampaignPresetId[] = [
+  'default',
+  'black-friday',
+  'navidad',
+  'cyber',
+  'verano',
+];
+
+export interface CampaignPresetMeta {
+  id: CampaignPresetId;
+  name: string;
+  description: string;
+  defaultBadge: string;
+  defaultTitle: string;
+  defaultSubtitle: string;
+  suggestedMarqueeTheme: MarqueeTheme;
+  swatches: [string, string];
+  ctaClass: string;
+  badgeClass: string;
+  sealBg: string;
+  sealBorder: string;
+  sealText: string;
+  footerBorderClass: string;
+  navLinkClass: string;
+  accentHex: string;
+  accentTextClass: string;
+  accentBgClass: string;
+  accentSelectedCardClass: string;
+}
+
+export const CAMPAIGN_PRESETS: Record<CampaignPresetId, CampaignPresetMeta> = {
+  default: {
+    id: 'default',
+    name: 'Base POV (Normal)',
+    description: 'Identidad original de POV Store en negro y rojo.',
+    defaultBadge: '',
+    defaultTitle: 'Ofertas POV Store',
+    defaultSubtitle: 'Kits y accesorios con descuento real en Uruguay.',
+    suggestedMarqueeTheme: 'dark-red',
+    swatches: ['#0B0C10', '#DC2626'],
+    ctaClass: 'bg-red-600 hover:bg-red-700 text-white shadow-red-600/20',
+    badgeClass: 'bg-red-600 text-white',
+    sealBg: '#111318',
+    sealBorder: '#DC2626',
+    sealText: '#FFFFFF',
+    footerBorderClass: 'border-neutral-800',
+    navLinkClass: 'text-red-400 hover:text-red-300',
+    accentHex: '#DC2626',
+    accentTextClass: 'text-red-600',
+    accentBgClass: 'bg-red-600',
+    accentSelectedCardClass: 'border-red-600 ring-2 ring-red-600/15',
+  },
+  'black-friday': {
+    id: 'black-friday',
+    name: 'Black Friday / Weekend',
+    description: 'Negro carbón + dorado premium para Black Friday o Black Weekend.',
+    defaultBadge: 'BLACK FRIDAY',
+    defaultTitle: 'Black Friday POV',
+    defaultSubtitle: 'Descuentos exclusivos en kits y accesorios por tiempo limitado.',
+    suggestedMarqueeTheme: 'dark-gold',
+    swatches: ['#0B0C10', '#F5B82E'],
+    ctaClass: 'bg-[#F5B82E] hover:bg-[#E0A31B] text-neutral-950 shadow-amber-500/25',
+    badgeClass:
+      'bg-neutral-950 text-[#F5B82E] border border-[#F5B82E]/80 shadow-[0_0_12px_rgba(245,184,46,0.25)]',
+    sealBg: '#0B0C10',
+    sealBorder: '#F5B82E',
+    sealText: '#F5B82E',
+    footerBorderClass: 'border-[#F5B82E]/50',
+    navLinkClass: 'text-[#F5B82E] hover:text-amber-300',
+    accentHex: '#F5B82E',
+    accentTextClass: 'text-amber-600',
+    accentBgClass: 'bg-[#F5B82E]',
+    accentSelectedCardClass: 'border-[#F5B82E] ring-2 ring-[#F5B82E]/25',
+  },
+  navidad: {
+    id: 'navidad',
+    name: 'Navidad / Fiestas',
+    description: 'Rojo festivo + dorado cálido ideal para regalos de fin de año.',
+    defaultBadge: 'NAVIDAD',
+    defaultTitle: 'Especial Navidad POV',
+    defaultSubtitle: 'Regalá recuerdos en primera persona con envío gratis a todo el país.',
+    suggestedMarqueeTheme: 'brand-red',
+    swatches: ['#B91C1C', '#F5B82E'],
+    ctaClass: 'bg-[#B91C1C] hover:bg-[#991B1B] text-white shadow-red-700/25',
+    badgeClass:
+      'bg-[#B91C1C] text-[#FDE68A] border border-[#F5B82E]/80 shadow-sm',
+    sealBg: '#B91C1C',
+    sealBorder: '#F5B82E',
+    sealText: '#FEF3C7',
+    footerBorderClass: 'border-[#F5B82E]/40',
+    navLinkClass: 'text-[#FDE68A] hover:text-white',
+    accentHex: '#B91C1C',
+    accentTextClass: 'text-[#B91C1C]',
+    accentBgClass: 'bg-[#B91C1C]',
+    accentSelectedCardClass: 'border-[#B91C1C] ring-2 ring-[#F5B82E]/35',
+  },
+  cyber: {
+    id: 'cyber',
+    name: 'Cyber Lunes / Hot Sale',
+    description: 'Negro profundo + azul eléctrico para eventos digitales.',
+    defaultBadge: 'CYBER LUNES',
+    defaultTitle: 'Cyber Lunes POV',
+    defaultSubtitle: 'Precios especiales online con cuotas sin interés y despacho en 24 h.',
+    suggestedMarqueeTheme: 'dark-red',
+    swatches: ['#0B0C10', '#0EA5E9'],
+    ctaClass: 'bg-sky-500 hover:bg-sky-600 text-neutral-950 shadow-sky-500/25',
+    badgeClass:
+      'bg-neutral-950 text-sky-400 border border-sky-400/70 shadow-[0_0_12px_rgba(56,189,248,0.2)]',
+    sealBg: '#0B0C10',
+    sealBorder: '#38BDF8',
+    sealText: '#38BDF8',
+    footerBorderClass: 'border-sky-500/40',
+    navLinkClass: 'text-sky-400 hover:text-sky-300',
+    accentHex: '#0EA5E9',
+    accentTextClass: 'text-sky-600',
+    accentBgClass: 'bg-sky-500',
+    accentSelectedCardClass: 'border-sky-500 ring-2 ring-sky-500/20',
+  },
+  verano: {
+    id: 'verano',
+    name: 'Verano / Aventura',
+    description: 'Naranja solar + carbón para temporada de playa, ruta y outdoor.',
+    defaultBadge: 'VERANO POV',
+    defaultTitle: 'Especial Verano POV',
+    defaultSubtitle: 'Equipate para la ruta, la playa y el agua con kits listos para grabar.',
+    suggestedMarqueeTheme: 'dark-gold',
+    swatches: ['#18181B', '#F97316'],
+    ctaClass: 'bg-orange-500 hover:bg-orange-600 text-white shadow-orange-500/25',
+    badgeClass:
+      'bg-orange-500 text-white border border-orange-300/60 shadow-sm',
+    sealBg: '#EA580C',
+    sealBorder: '#FED7AA',
+    sealText: '#FFFFFF',
+    footerBorderClass: 'border-orange-500/40',
+    navLinkClass: 'text-orange-400 hover:text-orange-300',
+    accentHex: '#F97316',
+    accentTextClass: 'text-orange-600',
+    accentBgClass: 'bg-orange-500',
+    accentSelectedCardClass: 'border-orange-500 ring-2 ring-orange-500/20',
+  },
+};
+
+export const DEFAULT_CAMPAIGN_CONFIG: HomeCampaignConfig = {
+  preset: 'default',
+  badgeText: '',
+  pageTitle: CAMPAIGN_PRESETS.default.defaultTitle,
+  pageSubtitle: CAMPAIGN_PRESETS.default.defaultSubtitle,
+  showHeaderBadge: true,
+  showProductSeal: true,
+  showNavLink: true,
+};
+
+export function isCampaignActive(campaign?: HomeCampaignConfig | null): boolean {
+  if (!campaign || campaign.preset === 'default') return false;
+  if (campaign.endsAt && /^\d{4}-\d{2}-\d{2}$/.test(campaign.endsAt)) {
+    // Válida hasta el final del día indicado (23:59:59 hora Uruguay)
+    const endMs = Date.parse(`${campaign.endsAt}T23:59:59-03:00`);
+    if (Number.isFinite(endMs) && Date.now() > endMs) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export function getActiveCampaignPreset(
+  campaign?: HomeCampaignConfig | null
+): CampaignPresetMeta {
+  if (!isCampaignActive(campaign)) return CAMPAIGN_PRESETS.default;
+  return CAMPAIGN_PRESETS[campaign!.preset] || CAMPAIGN_PRESETS.default;
+}
+
 export interface HeroSlide {
   id: string;
   mediaType: HeroMediaType;
   mediaUrl: string;
   mobileMediaUrl?: string;
+  mediaFit?: HeroMediaFit;
+  mediaPosition?: HeroMediaPosition;
   showTextOverlay: boolean;
   title: string;
   subtitle: string;
@@ -80,6 +268,7 @@ export interface HeroConfig {
   marquee: HeroMarqueeConfig;
   showcase: HomeShowcaseConfig;
   activities: HomeActivitiesConfig;
+  campaign: HomeCampaignConfig;
 }
 
 export const MAX_HERO_SLIDES = 5;
@@ -274,6 +463,7 @@ export const DEFAULT_HERO_CONFIG: HeroConfig = {
   marquee: DEFAULT_MARQUEE_CONFIG,
   showcase: DEFAULT_SHOWCASE_CONFIG,
   activities: DEFAULT_ACTIVITIES_CONFIG,
+  campaign: DEFAULT_CAMPAIGN_CONFIG,
 };
 
 export const MIN_OVERLAY_OPACITY = 0.1;
@@ -498,6 +688,57 @@ function normalizeActivitiesConfig(raw: unknown): HomeActivitiesConfig {
   };
 }
 
+function normalizeCampaignConfig(raw: unknown): HomeCampaignConfig {
+  if (!raw || typeof raw !== 'object') {
+    return { ...DEFAULT_CAMPAIGN_CONFIG };
+  }
+  const obj = raw as Record<string, unknown>;
+  const preset: CampaignPresetId = VALID_CAMPAIGN_PRESETS.includes(
+    obj.preset as CampaignPresetId
+  )
+    ? (obj.preset as CampaignPresetId)
+    : 'default';
+  const meta = CAMPAIGN_PRESETS[preset];
+
+  const badgeText =
+    typeof obj.badgeText === 'string' && obj.badgeText.trim()
+      ? obj.badgeText.trim().slice(0, 24)
+      : meta.defaultBadge;
+
+  const pageTitle =
+    typeof obj.pageTitle === 'string' && obj.pageTitle.trim()
+      ? obj.pageTitle.trim().slice(0, 60)
+      : meta.defaultTitle;
+
+  const pageSubtitle =
+    typeof obj.pageSubtitle === 'string' && obj.pageSubtitle.trim()
+      ? obj.pageSubtitle.trim().slice(0, 160)
+      : meta.defaultSubtitle;
+
+  const showHeaderBadge =
+    typeof obj.showHeaderBadge === 'boolean' ? obj.showHeaderBadge : true;
+  const showProductSeal =
+    typeof obj.showProductSeal === 'boolean' ? obj.showProductSeal : true;
+  const showNavLink =
+    typeof obj.showNavLink === 'boolean' ? obj.showNavLink : true;
+
+  const endsAt =
+    typeof obj.endsAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(obj.endsAt.trim())
+      ? obj.endsAt.trim()
+      : undefined;
+
+  return {
+    preset,
+    badgeText,
+    pageTitle,
+    pageSubtitle,
+    showHeaderBadge,
+    showProductSeal,
+    showNavLink,
+    ...(endsAt ? { endsAt } : {}),
+  };
+}
+
 function normalizeSlideHref(raw: unknown): string {
   if (typeof raw !== 'string') return '#packs-section';
   const trimmed = raw.trim();
@@ -533,6 +774,16 @@ function normalizeHeroSlides(
           ? obj.mobileMediaUrl.trim()
           : undefined;
 
+      const mediaFit: HeroMediaFit =
+        obj.mediaFit === 'contain' || obj.mediaFit === 'cover' ? obj.mediaFit : 'cover';
+
+      const mediaPosition: HeroMediaPosition =
+        obj.mediaPosition === 'top' ||
+        obj.mediaPosition === 'bottom' ||
+        obj.mediaPosition === 'center'
+          ? obj.mediaPosition
+          : 'center';
+
       const showTextOverlay =
         typeof obj.showTextOverlay === 'boolean' ? obj.showTextOverlay : true;
 
@@ -555,6 +806,8 @@ function normalizeHeroSlides(
         mediaType,
         mediaUrl,
         ...(mobileMediaUrl ? { mobileMediaUrl } : {}),
+        mediaFit,
+        mediaPosition,
         showTextOverlay,
         title,
         subtitle,
@@ -621,6 +874,7 @@ export function normalizeHeroConfig(raw: unknown): HeroConfig {
   const marquee = normalizeMarqueeConfig(obj.marquee);
   const showcase = normalizeShowcaseConfig(obj.showcase);
   const activities = normalizeActivitiesConfig(obj.activities);
+  const campaign = normalizeCampaignConfig(obj.campaign);
 
   return {
     mediaType: first.mediaType,
@@ -633,6 +887,7 @@ export function normalizeHeroConfig(raw: unknown): HeroConfig {
     marquee,
     showcase,
     activities,
+    campaign,
   };
 }
 
@@ -703,6 +958,7 @@ export function validateHeroPayload(body: unknown): HeroValidationResult {
   const marquee = normalizeMarqueeConfig(obj.marquee);
   const showcase = normalizeShowcaseConfig(obj.showcase);
   const activities = normalizeActivitiesConfig(obj.activities);
+  const campaign = normalizeCampaignConfig(obj.campaign);
 
   return {
     ok: true,
@@ -717,6 +973,7 @@ export function validateHeroPayload(body: unknown): HeroValidationResult {
       marquee,
       showcase,
       activities,
+      campaign,
     },
   };
 }

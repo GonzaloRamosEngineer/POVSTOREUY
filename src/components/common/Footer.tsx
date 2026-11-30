@@ -9,9 +9,11 @@ import {
   SOCIAL_LINKS,
   TikTokIcon,
 } from '@/components/ui/SocialIcons';
+import { PovLogoMark, useCampaign } from '@/components/campaign/CampaignProvider';
 
 const Footer = () => {
   const currentYear = new Date().getFullYear();
+  const { preset: campaignPreset } = useCampaign();
 
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -19,7 +21,7 @@ const Footer = () => {
 
   return (
     // Usamos bg-neutral-950 para mantener el estilo "Pro" oscuro consistente con el resto
-    <footer className="bg-neutral-950 border-t border-neutral-800 text-neutral-300">
+    <footer className={`bg-neutral-950 border-t ${campaignPreset.footerBorderClass} text-neutral-300`}>
       <div className="max-w-7xl mx-auto px-4 py-12">
         
         {/* --- GRID DE ENLACES PRINCIPALES --- */}
@@ -28,15 +30,8 @@ const Footer = () => {
           {/* 1. Brand Section */}
           <div className="space-y-4">
             <div className="flex items-center gap-3">
-              {/* LOGO CON IMAGEN PNG TRANSPARENTE */}
-              <div className="relative w-10 h-10 flex-shrink-0">
-                 <Image 
-                    src="/icon.png" // Ruta a tu icono en /public
-                    alt="POV Store Logo"
-                    width={40}
-                    height={40}
-                    className="object-contain"
-                 />
+              <div className="relative w-10 h-10 flex-shrink-0 flex items-center justify-center">
+                <PovLogoMark className="w-9 h-9" />
               </div>
               
               <div>

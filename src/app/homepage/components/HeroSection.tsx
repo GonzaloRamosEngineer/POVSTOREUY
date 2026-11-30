@@ -19,6 +19,7 @@ import {
   HeroSlide,
   HeroTrustItem,
 } from '@/lib/hero/heroConfig';
+import { useCampaign } from '@/components/campaign/CampaignProvider';
 
 interface HeroSectionProps {
   onCtaClick: () => void;
@@ -27,8 +28,14 @@ interface HeroSectionProps {
   proStock?: number;
 }
 
-function TrustIcon({ id }: { id: HeroTrustItem['id'] }) {
-  const cls = 'w-5 h-5 text-red-600';
+function TrustIcon({
+  id,
+  accentClass = 'text-red-600',
+}: {
+  id: HeroTrustItem['id'];
+  accentClass?: string;
+}) {
+  const cls = `w-5 h-5 ${accentClass}`;
   switch (id) {
     case 'shipping':
       return <Truck className={cls} />;
@@ -56,6 +63,15 @@ function SlideMedia({
     !(isMobile && slide.mobileMediaUrl && /\.(jpe?g|png|webp)(\?|$)/i.test(slide.mobileMediaUrl));
   const isWebm = url.toLowerCase().split('?')[0].endsWith('.webm');
 
+  const fitClass =
+    slide.mediaFit === 'contain' ? 'object-contain bg-[#0B0C10]' : 'object-cover';
+  const posClass =
+    slide.mediaPosition === 'top'
+      ? 'object-top'
+      : slide.mediaPosition === 'bottom'
+      ? 'object-bottom'
+      : 'object-center';
+
   if (isVideo) {
     return (
       <video
@@ -64,7 +80,7 @@ function SlideMedia({
         loop
         muted
         playsInline
-        className="w-full h-full object-cover"
+        className={`w-full h-full ${fitClass} ${posClass}`}
       >
         <source src={url} type={isWebm ? 'video/webm' : 'video/mp4'} />
       </video>
@@ -78,7 +94,7 @@ function SlideMedia({
       fill
       priority={priority}
       sizes={isMobile ? '100vw' : '(max-width: 1280px) 92vw, 1260px'}
-      className="object-cover"
+      className={`${fitClass} ${posClass}`}
     />
   );
 }
@@ -87,6 +103,7 @@ const HeroSection = ({
   onCtaClick,
   heroConfig = DEFAULT_HERO_CONFIG,
 }: HeroSectionProps) => {
+  const { preset: campaignPreset } = useCampaign();
   const slides =
     heroConfig.slides && heroConfig.slides.length > 0
       ? heroConfig.slides
@@ -240,7 +257,11 @@ const HeroSection = ({
 
           {/* Main Active Desktop Slide */}
           <div className="relative w-full max-w-[1260px] mx-auto px-4 xl:px-0">
-            <div className="relative w-full h-[380px] lg:h-[410px] rounded-2xl overflow-hidden bg-neutral-900 shadow-2xl border border-white/10">
+            <div
+              className={`relative w-full h-[380px] lg:h-[410px] rounded-2xl overflow-hidden shadow-2xl border border-white/10 ${
+                currentSlide.mediaFit === 'contain' ? 'bg-black' : 'bg-neutral-900'
+              }`}
+            >
               {renderSlideContent(currentSlide, false)}
             </div>
 
@@ -407,7 +428,7 @@ const HeroSection = ({
                   }`}
                 >
                   <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center flex-shrink-0">
-                    <TrustIcon id={item.id} />
+                    <TrustIcon id={item.id} accentClass={campaignPreset.accentTextClass} />
                   </div>
                   <div className="min-w-0">
                     <p className="text-[13px] font-extrabold text-neutral-900 leading-tight truncate">
