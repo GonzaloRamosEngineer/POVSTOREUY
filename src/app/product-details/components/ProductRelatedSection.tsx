@@ -21,7 +21,7 @@ export default function ProductRelatedSection({
       const supabase = getSupabaseBrowserClient();
       const { data, error } = await supabase
         .from('products')
-        .select('id, slug, name, model, price, original_price, image_url, stock_count, is_active, is_accessory')
+        .select('id, slug, name, model, price, original_price, cash_price, card_price, image_url, stock_count, is_active, is_accessory')
         .eq('is_active', true)
         .eq('is_accessory', true)
         .neq('id', currentProductId)
@@ -35,6 +35,8 @@ export default function ProductRelatedSection({
         name: p.name,
         price: Number(p.price),
         originalPrice: p.original_price != null ? Number(p.original_price) : undefined,
+        cashPrice: p.cash_price != null ? Number(p.cash_price) : null,
+        cardPrice: p.card_price != null ? Number(p.card_price) : null,
         image: p.image_url,
         alt: `${p.name} ${p.model ?? ''}`.trim(),
         features: [],
@@ -67,6 +69,8 @@ export default function ProductRelatedSection({
         name: prod.name,
         model: prod.slug,
         price: prod.price,
+        cash_price: prod.cashPrice ?? null,
+        card_price: prod.cardPrice ?? null,
         quantity: Math.min(qtyToAdd, prod.stockCount),
         image: prod.image,
         alt: prod.alt,

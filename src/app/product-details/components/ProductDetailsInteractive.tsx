@@ -19,6 +19,8 @@ import ProductGallery from './ProductGallery';
 import ProductStickyNav from './ProductStickyNav';
 import { getSupabaseBrowserClient } from '@/lib/supabaseClient';
 import { upsertCartItem } from '@/lib/cart';
+import { resolvePriceTiers } from '@/lib/pricing/priceTiers';
+import PriceBreakdown from '@/components/pricing/PriceBreakdown';
 import Icon from '@/components/ui/AppIcon';
 import { useCampaign } from '@/components/campaign/CampaignProvider';
 import {
@@ -243,17 +245,15 @@ export default function ProductDetailsInteractive({
   const currentCashPrice = selectedPack ? selectedPack.cash_price : product.cash_price;
   const currentCardPrice = selectedPack ? selectedPack.card_price : product.card_price;
 
-  const hasDualPricing = Boolean(
-    currentCashPrice && currentCardPrice && currentCashPrice < currentCardPrice
-  );
-  const savingsAmount =
-    currentOriginalPrice && currentOriginalPrice > currentDisplayPrice
-      ? Math.round(currentOriginalPrice - currentDisplayPrice)
-      : 0;
-  const discountPercent =
-    currentOriginalPrice && currentOriginalPrice > currentDisplayPrice
-      ? Math.round(((currentOriginalPrice - currentDisplayPrice) / currentOriginalPrice) * 100)
-      : 0;
+  // Sólo para MOSTRAR: número grande = Mercado Pago, transferencia como línea
+  // secundaria. `currentDisplayPrice` sigue siendo lo que viaja al carrito.
+  const currentTiers = resolvePriceTiers({
+    price: currentDisplayPrice,
+    cashPrice: currentCashPrice,
+    cardPrice: currentCardPrice,
+    originalPrice: currentOriginalPrice,
+  });
+  const discountPercent = currentTiers.discountPercent;
 
   const currentName = selectedPack ? `${product.name} — ${selectedPack.name}` : product.name;
   // Si el producto tiene packs, no repetimos el tagline largo del pack debajo del H1
@@ -441,38 +441,14 @@ export default function ProductDetailsInteractive({
 
             {/* CAJA DE PRECIO ÚNICA Y CLARA */}
             <div className="rounded-2xl bg-neutral-50/90 border border-neutral-200/80 p-4 space-y-2">
-              <div className="flex flex-wrap items-baseline gap-2.5">
-                {currentOriginalPrice && currentOriginalPrice > currentDisplayPrice && (
-                  <span className="text-sm font-mono text-neutral-400 line-through">
-                    $U {currentOriginalPrice.toLocaleString('es-UY')}
-                  </span>
-                )}
+              <PriceBreakdown
+                tiers={currentTiers}
+                variant="detail"
+                showInstallments={currentTiers.transferPrice !== null}
+              />
 
-                <span className="text-3xl sm:text-[34px] font-mono font-black text-neutral-900 tracking-tight leading-none">
-                  $U {currentDisplayPrice.toLocaleString('es-UY')}
-                </span>
-
-                {savingsAmount > 0 && (
-                  <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/90">
-                    Ahorrás $U {savingsAmount.toLocaleString('es-UY')}
-                  </span>
-                )}
-              </div>
-
-              {hasDualPricing ? (
-                <div className="text-xs text-neutral-600 space-y-0.5 pt-0.5">
-                  <p className="font-semibold text-emerald-700">
-                    Transferencia bancaria: $U {currentCashPrice!.toLocaleString('es-UY')}{' '}
-                    <span className="text-emerald-600/90 font-normal">
-                      (ahorrás $U {(currentCardPrice! - currentCashPrice!).toLocaleString('es-UY')})
-                    </span>
-                  </p>
-                  <p className="text-neutral-500">
-                    Hasta 12 cuotas sin interés con Mercado Pago ($U{' '}
-                    {currentCardPrice!.toLocaleString('es-UY')})
-                  </p>
-                </div>
-              ) : (
+              {/* Promesa del 5% de primera compra: se deja tal cual (decisión del dueño). */}
+              {currentTiers.transferPrice === null && (
                 <p className="text-xs text-neutral-500">
                   Hasta <strong className="text-neutral-700">12 cuotas sin interés</strong> con
                   Mercado Pago · <strong className="text-emerald-700">5% OFF</strong> por
@@ -494,10 +470,12 @@ export default function ProductDetailsInteractive({
                 <div className="space-y-2.5">
                   {dbPacks.map((pack) => {
                     const isSelected = selectedPack?.id === pack.id;
-                    const packSavings =
-                      pack.original_price && pack.original_price > pack.price
-                        ? Math.round(pack.original_price - pack.price)
-                        : 0;
+                    const packTiers = resolvePriceTiers({
+                      price: pack.price,
+                      cashPrice: pack.cash_price,
+                      cardPrice: pack.card_price,
+                      originalPrice: pack.original_price,
+                    });
 
                     return (
                       <div
@@ -551,21 +529,7 @@ export default function ProductDetailsInteractive({
                               </div>
                             </div>
 
-                            <div className="text-right flex-shrink-0">
-                              {pack.original_price && pack.original_price > pack.price && (
-                                <p className="text-[11px] font-mono text-neutral-400 line-through leading-none mb-0.5">
-                                  $U {pack.original_price.toLocaleString('es-UY')}
-                                </p>
-                              )}
-                              <p className="text-base sm:text-lg font-mono font-black text-neutral-900 leading-none">
-                                $U {pack.price.toLocaleString('es-UY')}
-                              </p>
-                              {packSavings > 0 && (
-                                <span className="inline-block mt-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-full">
-                                  Ahorrás $U {packSavings.toLocaleString('es-UY')}
-                                </span>
-                              )}
-                            </div>
+                            <PriceBreakdown tiers={packTiers} variant="row" />
                           </div>
                         </button>
 

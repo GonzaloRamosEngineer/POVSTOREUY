@@ -13,6 +13,7 @@ import {
 import { getSupabaseBrowserClient } from '@/lib/supabaseClient';
 import { buildProductsLookup, computePackEffectiveStock } from '@/lib/packs/computePackStock';
 import { readCart, upsertCartItem, incrementItem } from '@/lib/cart';
+import { resolvePriceTiers } from '@/lib/pricing/priceTiers';
 
 interface OfferItem extends ProductCardProps {
   discountPercent: number;
@@ -42,7 +43,7 @@ export default function OfertasInteractive({ campaign }: OfertasInteractiveProps
         const { data, error } = await supabase
           .from('products')
           .select(
-            'id, slug, name, model, price, original_price, image_url, stock_count, is_active, is_accessory, packs'
+            'id, slug, name, model, price, original_price, cash_price, card_price, image_url, stock_count, is_active, is_accessory, packs'
           )
           .eq('is_active', true);
 
@@ -66,15 +67,26 @@ export default function OfertasInteractive({ campaign }: OfertasInteractiveProps
           const slug = p.slug && p.slug.trim() ? p.slug : p.id;
           const price = Number(p.price);
           const orig = p.original_price != null ? Number(p.original_price) : 0;
+          const cash = p.cash_price != null ? Number(p.cash_price) : null;
+          const card = p.card_price != null ? Number(p.card_price) : null;
+          // El % se calcula contra el precio principal (Mercado Pago), igual que la card.
+          const tiers = resolvePriceTiers({
+            price,
+            cashPrice: cash,
+            cardPrice: card,
+            originalPrice: orig,
+          });
 
-          if (orig > price && p.is_accessory) {
-            const pct = Math.round(((orig - price) / orig) * 100);
+          if (tiers.listPrice !== null && p.is_accessory) {
+            const pct = tiers.discountPercent;
             offers.push({
               id: p.id,
               slug,
               name: p.name,
               price,
               originalPrice: orig,
+              cashPrice: cash,
+              cardPrice: card,
               image: p.image_url,
               alt: p.name,
               features: [],
@@ -96,8 +108,16 @@ export default function OfertasInteractive({ campaign }: OfertasInteractiveProps
           packs.forEach((pack) => {
             const pPrice = Number(pack.price);
             const pOrig = pack.original_price != null ? Number(pack.original_price) : 0;
-            if (pOrig > pPrice) {
-              const pct = Math.round(((pOrig - pPrice) / pOrig) * 100);
+            const pCash = pack.cash_price != null ? Number(pack.cash_price) : null;
+            const pCard = pack.card_price != null ? Number(pack.card_price) : null;
+            const packTiers = resolvePriceTiers({
+              price: pPrice,
+              cashPrice: pCash,
+              cardPrice: pCard,
+              originalPrice: pOrig,
+            });
+            if (packTiers.listPrice !== null) {
+              const pct = packTiers.discountPercent;
               const eff = computePackEffectiveStock(pack, lookup);
               offers.push({
                 id: `${p.id}-${pack.id}`,
@@ -105,6 +125,8 @@ export default function OfertasInteractive({ campaign }: OfertasInteractiveProps
                 name: `${p.name} — ${pack.name}`,
                 price: pPrice,
                 originalPrice: pOrig,
+                cashPrice: pCash,
+                cardPrice: pCard,
                 image: pack.images?.[0] || p.image_url,
                 alt: `${p.name} ${pack.name}`,
                 features: [],
@@ -158,6 +180,8 @@ export default function OfertasInteractive({ campaign }: OfertasInteractiveProps
         name: prod.name,
         model: prod.slug,
         price: prod.price,
+        cash_price: prod.cashPrice ?? null,
+        card_price: prod.cardPrice ?? null,
         quantity: Math.min(qtyToAdd, prod.stockCount),
         image: prod.image,
         alt: prod.alt,

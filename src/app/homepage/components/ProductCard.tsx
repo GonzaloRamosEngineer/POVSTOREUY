@@ -9,6 +9,8 @@ import {
   CampaignDiscountSeal,
   useCampaign,
 } from '@/components/campaign/CampaignProvider';
+import PriceBreakdown from '@/components/pricing/PriceBreakdown';
+import { resolvePriceTiers } from '@/lib/pricing/priceTiers';
 
 export interface ProductCardProps {
   id: string;
@@ -17,6 +19,10 @@ export interface ProductCardProps {
   description?: string;
   price: number;
   originalPrice?: number;
+  /** Precio por transferencia (`cash_price`). Opcional. */
+  cashPrice?: number | null;
+  /** Precio Mercado Pago desde la web (`card_price`). Si está, es el número grande. */
+  cardPrice?: number | null;
   image: string;
   alt: string;
   features: string[];
@@ -32,6 +38,8 @@ const ProductCard = ({
   name,
   price,
   originalPrice,
+  cashPrice,
+  cardPrice,
   image,
   alt,
   stockCount,
@@ -44,14 +52,10 @@ const ProductCard = ({
   const [qty, setQty] = useState(1);
   const { campaign, active: hasActiveCampaign, preset: campaignPreset } = useCampaign();
 
-  const savingsAmount =
-    originalPrice && originalPrice > price
-      ? Math.round(originalPrice - price)
-      : 0;
-  const discountPercent =
-    originalPrice && originalPrice > price
-      ? Math.round(((originalPrice - price) / originalPrice) * 100)
-      : 0;
+  // Precio principal = Mercado Pago; transferencia como línea secundaria.
+  // El ahorro y el sello se calculan contra el principal.
+  const tiers = resolvePriceTiers({ price, cashPrice, cardPrice, originalPrice });
+  const discountPercent = tiers.discountPercent;
 
   const productUrl = `/products/${slug}`;
 
@@ -125,29 +129,9 @@ const ProductCard = ({
           </h3>
         </Link>
 
-        {/* Precio + ahorro en pesos centrados */}
+        {/* Precio de lista + precio Mercado Pago + línea de transferencia */}
         <div className="mt-auto space-y-2.5">
-          <div className="flex flex-col items-center">
-            {originalPrice && originalPrice > price ? (
-              <p className="text-[11px] font-mono text-neutral-400 line-through leading-none mb-1">
-                $U {originalPrice.toLocaleString('es-UY')}
-              </p>
-            ) : (
-              <div className="h-[15px]" />
-            )}
-
-            <span className="text-lg sm:text-xl font-mono font-black text-neutral-900 tracking-tight leading-tight whitespace-nowrap">
-              $U {price.toLocaleString('es-UY')}
-            </span>
-
-            {savingsAmount > 0 ? (
-              <span className="mt-1 inline-flex items-center px-2 py-0.5 text-[10px] sm:text-[11px] font-bold rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80 whitespace-nowrap">
-                Ahorrás $U {savingsAmount.toLocaleString('es-UY')}
-              </span>
-            ) : (
-              <div className="h-[22px] mt-1" />
-            )}
-          </div>
+          <PriceBreakdown tiers={tiers} variant="card" />
 
           {/* Barra inferior: Stepper [- 1 +] + botón AGREGAR */}
           {isSoldOut ? (

@@ -31,6 +31,8 @@ interface Product {
   description: string; 
   price: number;
   originalPrice?: number;
+  cashPrice?: number | null;
+  cardPrice?: number | null;
   image: string;
   alt: string;
   features: string[];
@@ -112,7 +114,7 @@ const HomepageInteractive = ({
       
       const { data, error } = await supabase
         .from('products')
-        .select('id,slug,name,model,description,price,original_price,image_url,stock_count,features,badge,is_active,is_outlet,is_accessory,created_at,show_on_home,packs')
+        .select('id,slug,name,model,description,price,original_price,cash_price,card_price,image_url,stock_count,features,badge,is_active,is_outlet,is_accessory,created_at,show_on_home,packs')
         .eq('is_active', true)
         .order('created_at', { ascending: false });
 
@@ -145,6 +147,8 @@ const HomepageInteractive = ({
             description: p.description || '',
             price: Number(p.price),
             originalPrice: p.original_price != null ? Number(p.original_price) : undefined,
+            cashPrice: p.cash_price != null ? Number(p.cash_price) : null,
+            cardPrice: p.card_price != null ? Number(p.card_price) : null,
             image: p.image_url,
             alt: `${p.name} ${p.model ?? ''}`.trim(),
             features: normalizeFeatures(p.features),
@@ -174,6 +178,8 @@ const HomepageInteractive = ({
             description: pack.tagline || p.description || '',
             price: Number(pack.price),
             originalPrice: pack.original_price != null ? Number(pack.original_price) : undefined,
+            cashPrice: pack.cash_price != null ? Number(pack.cash_price) : null,
+            cardPrice: pack.card_price != null ? Number(pack.card_price) : null,
             image: (pack.images && pack.images.length > 0) ? pack.images[0] : p.image_url,
             alt: `${p.name} ${pack.name}`,
             features: (pack.includes && pack.includes.length > 0) ? pack.includes : normalizeFeatures(p.features),
@@ -260,6 +266,8 @@ const HomepageInteractive = ({
       id: isPack ? `pack::${m![1]}::${m![2]}` : product.id,
       name: product.name,
       price: product.price,
+      cash_price: product.cashPrice ?? null,
+      card_price: product.cardPrice ?? null,
       quantity: safeQty,
       image: product.image,
       alt: product.alt,
