@@ -3,6 +3,12 @@
 import Link from 'next/link';
 import Image from 'next/image'; // Importamos Image de Next.js
 import Icon from '@/components/ui/AppIcon';
+import {
+  FacebookIcon,
+  InstagramIcon,
+  SOCIAL_LINKS,
+  TikTokIcon,
+} from '@/components/ui/SocialIcons';
 
 const Footer = () => {
   const currentYear = new Date().getFullYear();
@@ -211,34 +217,37 @@ const Footer = () => {
           </div>
 
           {/* Redes Sociales y Acciones Desktop */}
-          <div className="flex items-center gap-4">
-            {/* Redes */}
+          <div className="flex items-center gap-3">
+            {/* Redes oficiales */}
             <a
-              href="https://instagram.com/povstoreuruguay"
+              href={SOCIAL_LINKS.instagram.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="w-9 h-9 flex items-center justify-center bg-neutral-900 hover:bg-gradient-to-tr hover:from-yellow-500 hover:via-red-500 hover:to-purple-600 rounded-full text-neutral-400 hover:text-white transition-all duration-300"
-              aria-label="Instagram"
+              className="w-9 h-9 flex items-center justify-center bg-neutral-900 border border-neutral-800 hover:border-transparent hover:bg-gradient-to-tr hover:from-amber-500 hover:via-pink-500 hover:to-purple-600 rounded-full text-neutral-300 hover:text-white transition-all duration-300"
+              aria-label="Instagram de POV Store Uruguay"
+              title="Instagram (@povstore.uy)"
             >
-              <Icon name="CameraIcon" size={18} />
+              <InstagramIcon className="w-[18px] h-[18px]" />
             </a>
             <a
-              href="https://facebook.com/povstoreuruguay"
+              href={SOCIAL_LINKS.facebook.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="w-9 h-9 flex items-center justify-center bg-neutral-900 hover:bg-blue-600 rounded-full text-neutral-400 hover:text-white transition-all duration-300"
-              aria-label="Facebook"
+              className="w-9 h-9 flex items-center justify-center bg-neutral-900 border border-neutral-800 hover:border-transparent hover:bg-[#1877F2] rounded-full text-neutral-300 hover:text-white transition-all duration-300"
+              aria-label="Facebook de POV Store Uruguay"
+              title="Facebook (POVStoreuy)"
             >
-              <Icon name="UserGroupIcon" size={18} />
+              <FacebookIcon className="w-[18px] h-[18px]" />
             </a>
             <a
-              href="https://youtube.com/@povstoreuruguay"
+              href={SOCIAL_LINKS.tiktok.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="w-9 h-9 flex items-center justify-center bg-neutral-900 hover:bg-red-600 rounded-full text-neutral-400 hover:text-white transition-all duration-300"
-              aria-label="YouTube"
+              className="w-9 h-9 flex items-center justify-center bg-neutral-900 border border-neutral-800 hover:border-white/30 hover:bg-black rounded-full text-neutral-300 hover:text-white transition-all duration-300"
+              aria-label="TikTok de POV Store Uruguay"
+              title="TikTok (@povstore.uy)"
             >
-              <Icon name="PlayIcon" size={18} />
+              <TikTokIcon className="w-[17px] h-[17px]" />
             </a>
 
             {/* 🔒 Admin camuflado SOLO desktop */}

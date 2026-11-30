@@ -1,110 +1,133 @@
 'use client';
 
-import { Package, Zap, Clock, RocketIcon } from 'lucide-react';
+import {
+  DEFAULT_MARQUEE_CONFIG,
+  HeroMarqueeConfig,
+  MarqueeTheme,
+} from '@/lib/hero/heroConfig';
 
-const MarqueeBanner = () => {
-  const messages = [
-    {
-      icon: <Package className="w-4 h-4" />,
-      text: "🔥 ÚLTIMAS UNIDADES CON PRECIO PROMOCIONAL 🔥",
-      highlight: true, 
-    },
-    {
-      icon: <Zap className="w-4 h-4" />,
-      text: "KITS CON STOCK MUY LIMITADO",
-      highlight: false,
-    },
-    {
-      icon: <Clock className="w-4 h-4" />,
-      text: "⏳ LA OFERTA ESPECIAL ACABA HOY",
-      highlight: true,
-    },
-    {
-      icon: <RocketIcon className="w-4 h-4" />,
-      text: "LLEGADA SEGUNDO DROP 02/03",
-      highlight: false,
-    }
-  ];
+interface MarqueeBannerProps {
+  config?: HeroMarqueeConfig;
+  compact?: boolean;
+}
+
+const THEME_STYLES: Record<
+  MarqueeTheme,
+  {
+    wrapper: string;
+    stripeBg: string;
+    text: string;
+    accent: string;
+  }
+> = {
+  'dark-red': {
+    wrapper: 'bg-neutral-950 border-b border-red-600/60',
+    stripeBg:
+      'repeating-linear-gradient(-45deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 10px, transparent 10px, transparent 20px)',
+    text: 'text-neutral-100',
+    accent: 'text-red-500',
+  },
+  'dark-gold': {
+    wrapper: 'bg-neutral-950 border-b border-amber-400/70',
+    stripeBg:
+      'repeating-linear-gradient(-45deg, rgba(255,255,255,0.035) 0px, rgba(255,255,255,0.035) 10px, transparent 10px, transparent 20px)',
+    text: 'text-white',
+    accent: 'text-amber-400',
+  },
+  'brand-red': {
+    wrapper: 'bg-red-600 border-b border-red-700',
+    stripeBg:
+      'repeating-linear-gradient(-45deg, rgba(255,255,255,0.06) 0px, rgba(255,255,255,0.06) 10px, transparent 10px, transparent 20px)',
+    text: 'text-white',
+    accent: 'text-amber-200',
+  },
+};
+
+const MarqueeBanner = ({
+  config = DEFAULT_MARQUEE_CONFIG,
+  compact = false,
+}: MarqueeBannerProps) => {
+  if (!config.enabled || !config.messages || config.messages.length === 0) {
+    return null;
+  }
+
+  const theme = THEME_STYLES[config.theme] || THEME_STYLES['dark-red'];
+  const items =
+    config.messages.length < 3
+      ? [...config.messages, ...config.messages, ...config.messages]
+      : [...config.messages, ...config.messages];
+
+  const duration = `${config.speedSeconds || 26}s`;
+  const gapPx = typeof config.itemGapPx === 'number' ? config.itemGapPx : 40;
+  const halfGap = Math.round((compact ? gapPx * 0.55 : gapPx) / 2);
+
+  const renderTrack = (keyPrefix: string, hidden = false) => (
+    <div
+      className="pov-marquee-track flex shrink-0 items-center whitespace-nowrap"
+      style={{ animationDuration: duration }}
+      aria-hidden={hidden || undefined}
+    >
+      {items.map((msg, idx) => (
+        <div
+          key={`${keyPrefix}-${idx}`}
+          className={`inline-flex items-center ${compact ? 'gap-1.5' : 'gap-2'}`}
+          style={{ paddingLeft: `${halfGap}px`, paddingRight: `${halfGap}px` }}
+        >
+          {msg.emoji ? (
+            <span
+              className={`${compact ? 'text-[10px]' : 'text-xs sm:text-sm'} leading-none flex-shrink-0 ${theme.accent}`}
+              aria-hidden="true"
+            >
+              {msg.emoji}
+            </span>
+          ) : null}
+          <span
+            className={`${
+              compact ? 'text-[9px]' : 'text-xs sm:text-[13px]'
+            } font-bold tracking-wide ${theme.text}`}
+          >
+            {msg.text}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
 
   return (
-    <div className="relative w-full bg-gradient-to-r from-red-600 via-red-500 to-red-600 overflow-hidden shadow-lg">
-      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent animate-shimmer" />
-      <div className="absolute inset-0 bg-noise opacity-20 mix-blend-overlay" />
-      
-      {/* Añadido w-full y overflow-hidden para evitar cortes en mobile */}
-      <div className="relative flex py-2.5 w-full overflow-hidden">
-        
-        {/* Agregado min-w-full y flex-shrink-0 para que funcione el loop en iPhone/Android */}
-        <div className="flex min-w-full flex-shrink-0 animate-marquee-smooth whitespace-nowrap">
-          {messages.map((msg, idx) => (
-            <div
-              key={`msg-1-${idx}`}
-              className={`flex items-center gap-2.5 px-6 border-r border-white/20 ${
-                msg.highlight ? 'animate-pulse-glow' : ''
-              }`}
-            >
-              <div className={`flex-shrink-0 ${msg.highlight ? 'text-yellow-300 animate-bounce-subtle' : 'text-white/90'}`}>
-                {msg.icon}
-              </div>
-              <span
-                className={`text-[13px] font-black tracking-widest uppercase ${
-                  msg.highlight
-                    ? 'text-yellow-300 drop-shadow-[0_0_8px_rgba(253,224,71,0.5)]'
-                    : 'text-white'
-                }`}
-              >
-                {msg.text}
-              </span>
-            </div>
-          ))}
-        </div>
-
-        <div className="flex min-w-full flex-shrink-0 animate-marquee-smooth whitespace-nowrap" aria-hidden="true">
-          {messages.map((msg, idx) => (
-            <div
-              key={`msg-2-${idx}`}
-              className={`flex items-center gap-2.5 px-6 border-r border-white/20 ${
-                msg.highlight ? 'animate-pulse-glow' : ''
-              }`}
-            >
-              <div className={`flex-shrink-0 ${msg.highlight ? 'text-yellow-300 animate-bounce-subtle' : 'text-white/90'}`}>
-                {msg.icon}
-              </div>
-              <span
-                className={`text-[13px] font-black tracking-widest uppercase ${
-                  msg.highlight
-                    ? 'text-yellow-300 drop-shadow-[0_0_8px_rgba(253,224,71,0.5)]'
-                    : 'text-white'
-                }`}
-              >
-                {msg.text}
-              </span>
-            </div>
-          ))}
-        </div>
+    <div
+      className={`pov-marquee-root relative w-full overflow-hidden select-none ${theme.wrapper}`}
+      style={{ backgroundImage: theme.stripeBg }}
+      role="region"
+      aria-label="Anuncios de la tienda"
+    >
+      <div className={`flex w-full overflow-hidden ${compact ? 'py-1.5' : 'py-2.5'}`}>
+        {renderTrack('track-a', false)}
+        {renderTrack('track-b', true)}
       </div>
 
-      <style jsx>{`
-        @keyframes marquee-smooth {
-          0% { transform: translateX(0); }
-          100% { transform: translateX(-100%); }
+      <style jsx global>{`
+        @keyframes pov-marquee-scroll {
+          0% {
+            transform: translate3d(0, 0, 0);
+          }
+          100% {
+            transform: translate3d(-100%, 0, 0);
+          }
         }
-        @keyframes shimmer {
-          0% { transform: translateX(-100%); }
-          100% { transform: translateX(100%); }
+        .pov-marquee-track {
+          animation-name: pov-marquee-scroll;
+          animation-timing-function: linear;
+          animation-iteration-count: infinite;
+          will-change: transform;
         }
-        @keyframes pulse-glow {
-          0%, 100% { opacity: 1; }
-          50% { opacity: 0.85; }
+        .pov-marquee-root:hover .pov-marquee-track {
+          animation-play-state: paused;
         }
-        @keyframes bounce-subtle {
-          0%, 100% { transform: translateY(0); }
-          50% { transform: translateY(-2px); }
+        @media (prefers-reduced-motion: reduce) {
+          .pov-marquee-track {
+            animation-play-state: paused;
+          }
         }
-        .animate-marquee-smooth { animation: marquee-smooth 25s linear infinite; }
-        .animate-shimmer { animation: shimmer 3s linear infinite; }
-        .animate-pulse-glow { animation: pulse-glow 2s ease-in-out infinite; }
-        .animate-bounce-subtle { animation: bounce-subtle 1.5s ease-in-out infinite; }
       `}</style>
     </div>
   );

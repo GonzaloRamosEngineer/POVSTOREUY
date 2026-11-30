@@ -2,6 +2,12 @@
 
 import Link from 'next/link';
 import Icon from '@/components/ui/AppIcon';
+import {
+  FacebookIcon,
+  InstagramIcon,
+  SOCIAL_LINKS,
+  TikTokIcon,
+} from '@/components/ui/SocialIcons';
 
 const FooterSection = () => {
   const currentYear = new Date().getFullYear();
@@ -191,33 +197,33 @@ const FooterSection = () => {
           </div>
 
           <div className="flex items-center gap-4">
-            {/* Redes */}
+            {/* Redes oficiales */}
             <a
-              href="https://instagram.com/povstoreuruguay"
+              href={SOCIAL_LINKS.instagram.url}
               target="_blank"
               rel="noopener noreferrer"
               className="w-8 h-8 flex items-center justify-center bg-muted hover:bg-primary rounded-full transition-smooth focus-ring group"
               aria-label="Instagram"
             >
-              <Icon name="CameraIcon" size={16} className="text-foreground group-hover:text-white" />
+              <InstagramIcon className="w-4 h-4 text-foreground group-hover:text-white" />
             </a>
             <a
-              href="https://facebook.com/povstoreuruguay"
+              href={SOCIAL_LINKS.facebook.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="w-8 h-8 flex items-center justify-center bg-muted hover:bg-primary rounded-full transition-smooth focus-ring group"
+              className="w-8 h-8 flex items-center justify-center bg-muted hover:bg-[#1877F2] rounded-full transition-smooth focus-ring group"
               aria-label="Facebook"
             >
-              <Icon name="UserGroupIcon" size={16} className="text-foreground group-hover:text-white" />
+              <FacebookIcon className="w-4 h-4 text-foreground group-hover:text-white" />
             </a>
             <a
-              href="https://youtube.com/@povstoreuruguay"
+              href={SOCIAL_LINKS.tiktok.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="w-8 h-8 flex items-center justify-center bg-muted hover:bg-primary rounded-full transition-smooth focus-ring group"
-              aria-label="YouTube"
+              className="w-8 h-8 flex items-center justify-center bg-muted hover:bg-black rounded-full transition-smooth focus-ring group"
+              aria-label="TikTok"
             >
-              <Icon name="PlayIcon" size={16} className="text-foreground group-hover:text-white" />
+              <TikTokIcon className="w-4 h-4 text-foreground group-hover:text-white" />
             </a>
 
             {/* 🔒 Admin camuflado SOLO desktop: solo ícono y bajita opacidad */}

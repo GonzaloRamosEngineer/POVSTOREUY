@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import HomepageInteractive from './components/HomepageInteractive';
+import { getHeroConfig } from '@/lib/hero/getHeroConfig';
+import { getHomeReviews } from '@/lib/reviews/getHomeReviews';
 
 // 1. ESTO ES LO QUE ARREGLA EL CACHÉ DE VERCEL
 // Obliga a que la página se regenere en cada visita, mostrando los datos reales.
@@ -32,9 +34,15 @@ export const metadata: Metadata = {
   },
 };
 
-export default function Homepage() {
-  // Estos logs los verás en el panel de Vercel si hay problemas
-  console.log("🚀 [Server] Renderizando Homepage...");
-  
-  return <HomepageInteractive />;
+export default async function Homepage() {
+  const [heroConfig, reviewsSummary] = await Promise.all([
+    getHeroConfig(),
+    getHomeReviews(6),
+  ]);
+  return (
+    <HomepageInteractive
+      initialHeroConfig={heroConfig}
+      initialReviews={reviewsSummary}
+    />
+  );
 }

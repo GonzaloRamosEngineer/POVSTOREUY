@@ -5,13 +5,16 @@ import Link from 'next/link';
 import Image from 'next/image';
 import Icon from '@/components/ui/AppIcon';
 import AppImage from '@/components/ui/AppImage';
-import { readCart, CartItem, clearCart } from '@/lib/cart';
+import { readCart, CartItem, clearCart, updateQty, removeItem } from '@/lib/cart';
 import { getSupabaseBrowserClient } from '@/lib/supabaseClient'; 
-import { Camera, Bike, Dog, Mountain, Package, Zap, Video } from 'lucide-react';
+import { Camera, Bike, Dog, Mountain, Package, Zap, Video, Truck, Minus, Plus, Trash2, ArrowRight } from 'lucide-react';
 import { globalMessages } from '@/messages/globalMessages';
+import MarqueeBanner from '@/app/homepage/components/MarqueeBanner';
+import type { HeroMarqueeConfig } from '@/lib/hero/heroConfig';
 
 interface HeaderProps {
   isAdminMode?: boolean;
+  marqueeConfig?: HeroMarqueeConfig;
 }
 
 interface MenuKit {
@@ -31,7 +34,7 @@ const getSmartIcon = (name: string, className: string) => {
   return <Package className={className} />; 
 };
 
-const Header = ({ isAdminMode = false }: HeaderProps) => {
+const Header = ({ isAdminMode = false, marqueeConfig }: HeaderProps) => {
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   
@@ -77,11 +80,18 @@ const Header = ({ isAdminMode = false }: HeaderProps) => {
     setIsHydrated(true);
     updateCartFromStorage();
     const handleCartUpdate = () => updateCartFromStorage();
+    const handleOpenDrawer = () => {
+      updateCartFromStorage();
+      setIsMobileMenuOpen(false);
+      setIsCartOpen(true);
+    };
     window.addEventListener('cart-updated', handleCartUpdate);
+    window.addEventListener('open-cart-drawer', handleOpenDrawer);
     window.addEventListener('storage', handleCartUpdate);
     window.addEventListener('focus', handleCartUpdate);
     return () => {
       window.removeEventListener('cart-updated', handleCartUpdate);
+      window.removeEventListener('open-cart-drawer', handleOpenDrawer);
       window.removeEventListener('storage', handleCartUpdate);
       window.removeEventListener('focus', handleCartUpdate);
     };
@@ -151,7 +161,18 @@ const Header = ({ isAdminMode = false }: HeaderProps) => {
     setIsMobileKitsOpen(false);
   };
 
-  if (!isHydrated) return <header className="h-16 bg-black border-b border-white/5" />;
+  const showMarquee = Boolean(
+    !isAdminMode && marqueeConfig?.enabled && marqueeConfig.messages.length > 0
+  );
+
+  if (!isHydrated) {
+    return (
+      <header className="fixed top-0 left-0 right-0 z-[100] bg-black border-b border-white/5">
+        {showMarquee && <MarqueeBanner config={marqueeConfig} />}
+        <div className="h-16" />
+      </header>
+    );
+  }
 
   const { nav, mobileMenu, cart, header } = globalMessages;
 
@@ -162,8 +183,9 @@ const Header = ({ isAdminMode = false }: HeaderProps) => {
           scrolled ? 'bg-black/95 backdrop-blur-md shadow-lg border-b border-white/10' : 'bg-black border-b border-white/5'
         }`}
       >
+        {showMarquee && <MarqueeBanner config={marqueeConfig} />}
         <div className="max-w-[1400px] mx-auto">
-          <div className="flex items-center justify-between h-16 px-4 lg:px-6">
+          <div className={`flex items-center justify-between px-4 lg:px-6 transition-all duration-200 ${scrolled ? 'h-14' : 'h-16'}`}>
             
             <Link href="/homepage" className="flex items-center gap-3 hover:opacity-80 transition-opacity" onClick={handleNavigate}>
               <div className="relative w-10 h-10">
@@ -370,75 +392,262 @@ const Header = ({ isAdminMode = false }: HeaderProps) => {
         </div>
       )}
 
-      {/* Carrito Lateral */}
-      {isCartOpen && (
-        <div className="fixed inset-0 z-[110]">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity" onClick={() => setIsCartOpen(false)} />
-          <div className="absolute top-0 right-0 w-full sm:w-[400px] h-full bg-neutral-950 border-l border-white/10 shadow-2xl flex flex-col transform transition-transform duration-300">
-            <div className="flex items-center justify-between p-5 border-b border-white/10">
-              <h3 className="text-lg font-black text-white uppercase">{cart.title}</h3>
-              <button onClick={() => setIsCartOpen(false)} className="p-2 text-neutral-400 hover:text-white transition-colors">
-                <Icon name="XMarkIcon" size={20} />
-              </button>
-            </div>
+      {/* Carrito Lateral estilo e-commerce */}
+      {isCartOpen && (() => {
+        const FREE_SHIPPING_THRESHOLD = 2000;
+        const cartCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+        const qualifiesFreeShipping = cartTotal >= FREE_SHIPPING_THRESHOLD;
+        const remainingForFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD - cartTotal);
+        const shippingPct = Math.min(100, Math.round((cartTotal / FREE_SHIPPING_THRESHOLD) * 100));
+        const shippingCost = cartItems.length === 0 || qualifiesFreeShipping ? 0 : 300;
+        const estimatedFinalTotal = cartTotal + shippingCost;
 
-            <div className="flex-1 overflow-y-auto p-5">
-              {cartItems.length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center text-center space-y-4">
-                  <div className="w-16 h-16 bg-neutral-900 rounded-full flex items-center justify-center">
-                    <Icon name="ShoppingCartIcon" size={32} className="text-neutral-600" />
-                  </div>
-                  <p className="text-neutral-400 font-medium">{cart.empty}</p>
-                  <button onClick={() => setIsCartOpen(false)} className="text-red-500 font-bold hover:underline">{cart.viewProducts}</button>
+        const handleStepQty = (itemId: string, nextQty: number) => {
+          if (nextQty <= 0) {
+            removeItem(itemId);
+          } else {
+            updateQty(itemId, nextQty);
+          }
+          updateCartFromStorage();
+          window.dispatchEvent(new Event('cart-updated'));
+        };
+
+        const handleRemove = (itemId: string) => {
+          removeItem(itemId);
+          updateCartFromStorage();
+          window.dispatchEvent(new Event('cart-updated'));
+        };
+
+        return (
+          <div className="fixed inset-0 z-[110]">
+            <div
+              className="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
+              onClick={() => setIsCartOpen(false)}
+            />
+            <div className="absolute top-0 right-0 w-full sm:w-[420px] h-full bg-white text-neutral-900 shadow-2xl flex flex-col transform transition-transform duration-300">
+              {/* Cabecera */}
+              <div className="flex items-center justify-between px-5 py-4 border-b border-neutral-200">
+                <div>
+                  <h3 className="text-base font-black text-neutral-900 tracking-tight">
+                    Tu carrito
+                  </h3>
+                  <p className="text-xs text-neutral-500">
+                    {cartCount} {cartCount === 1 ? 'producto' : 'productos'}
+                  </p>
                 </div>
-              ) : (
-                <div className="space-y-4">
-                  {cartItems.map((item) => (
-                    <div key={item.id} className="flex gap-4 p-3 bg-neutral-900 rounded-xl border border-white/5 shadow-sm">
-                      <div className="relative w-16 h-16 flex-shrink-0 bg-black rounded-lg overflow-hidden p-1">
-                        <AppImage src={item.image} alt={item.name} className="object-contain w-full h-full" />
-                      </div>
-                      <div className="flex-1 min-w-0 flex flex-col justify-center">
-                        <h4 className="text-sm font-bold text-white truncate">{item.name}</h4>
-                        <div className="flex items-center justify-between mt-1">
-                          <p className="text-xs text-neutral-400 font-medium">{cart.qty} {item.quantity}</p>
-                          <p className="text-sm font-black text-red-500">${(item.price * item.quantity).toLocaleString('es-UY')}</p>
-                        </div>
-                      </div>
+                <button
+                  type="button"
+                  onClick={() => setIsCartOpen(false)}
+                  aria-label="Cerrar carrito"
+                  className="p-2 rounded-lg text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors"
+                >
+                  <Icon name="XMarkIcon" size={20} />
+                </button>
+              </div>
+
+              {/* Barra de progreso Envío Gratis */}
+              {cartItems.length > 0 && (
+                <div
+                  className={`px-5 py-3 border-b ${
+                    qualifiesFreeShipping
+                      ? 'bg-emerald-50 border-emerald-200/80'
+                      : 'bg-neutral-50 border-neutral-200'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 text-xs font-semibold">
+                    <Truck
+                      className={`w-4 h-4 flex-shrink-0 ${
+                        qualifiesFreeShipping ? 'text-emerald-600' : 'text-red-600'
+                      }`}
+                    />
+                    {qualifiesFreeShipping ? (
+                      <span className="text-emerald-800">
+                        ¡Tu compra califica para <strong>envío gratis</strong> a todo Uruguay!
+                      </span>
+                    ) : (
+                      <span className="text-neutral-700">
+                        Te faltan{' '}
+                        <strong className="text-neutral-900">
+                          $U {remainingForFreeShipping.toLocaleString('es-UY')}
+                        </strong>{' '}
+                        para envío gratis
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-2 h-1.5 w-full rounded-full bg-neutral-200 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all duration-300 ${
+                        qualifiesFreeShipping ? 'bg-emerald-500' : 'bg-red-600'
+                      }`}
+                      style={{ width: `${shippingPct}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Lista de ítems */}
+              <div className="flex-1 overflow-y-auto px-5 py-4">
+                {cartItems.length === 0 ? (
+                  <div className="h-full flex flex-col items-center justify-center text-center space-y-4">
+                    <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center">
+                      <Icon name="ShoppingCartIcon" size={28} className="text-neutral-400" />
                     </div>
-                  ))}
+                    <div className="space-y-1">
+                      <p className="text-neutral-900 font-bold text-sm">{cart.empty}</p>
+                      <p className="text-neutral-500 text-xs">
+                        Explorá nuestros kits y accesorios POV 4K.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsCartOpen(false)}
+                      className="px-5 py-2.5 rounded-xl bg-neutral-900 hover:bg-red-600 text-white text-xs font-bold uppercase tracking-wider transition-colors"
+                    >
+                      {cart.viewProducts}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-neutral-400 pb-1">
+                      <span>Productos</span>
+                      <button
+                        type="button"
+                        onClick={() => setShowClearConfirm(true)}
+                        className="text-neutral-400 hover:text-red-600 transition-colors"
+                      >
+                        Vaciar
+                      </button>
+                    </div>
+
+                    {cartItems.map((item) => {
+                      const maxStock = item.stock ?? 99;
+                      return (
+                        <div
+                          key={item.id}
+                          className="flex gap-3 p-3 bg-white rounded-xl border border-neutral-200/80 shadow-sm"
+                        >
+                          <div className="relative w-16 h-16 flex-shrink-0 bg-neutral-100 rounded-lg overflow-hidden">
+                            <AppImage
+                              src={item.image}
+                              alt={item.name}
+                              className="object-cover w-full h-full"
+                            />
+                          </div>
+
+                          <div className="flex-1 min-w-0 flex flex-col justify-between">
+                            <div className="flex items-start justify-between gap-2">
+                              <h4 className="text-xs sm:text-sm font-bold text-neutral-900 leading-snug line-clamp-2">
+                                {item.name}
+                              </h4>
+                              <button
+                                type="button"
+                                onClick={() => handleRemove(item.id)}
+                                aria-label={`Quitar ${item.name}`}
+                                className="p-1 text-neutral-400 hover:text-red-600 transition-colors flex-shrink-0"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2 mt-2">
+                              {/* Stepper - 1 + */}
+                              <div className="inline-flex items-center rounded-lg border border-neutral-200 bg-neutral-50">
+                                <button
+                                  type="button"
+                                  onClick={() => handleStepQty(item.id, item.quantity - 1)}
+                                  aria-label="Restar unidad"
+                                  className="w-7 h-7 flex items-center justify-center text-neutral-600 hover:text-neutral-900 transition-colors"
+                                >
+                                  <Minus className="w-3 h-3" />
+                                </button>
+                                <span className="w-7 text-center text-xs font-bold text-neutral-900 tabular-nums">
+                                  {item.quantity}
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={item.quantity >= maxStock}
+                                  onClick={() => handleStepQty(item.id, item.quantity + 1)}
+                                  aria-label="Sumar unidad"
+                                  className="w-7 h-7 flex items-center justify-center text-neutral-600 hover:text-neutral-900 disabled:opacity-30 transition-colors"
+                                >
+                                  <Plus className="w-3 h-3" />
+                                </button>
+                              </div>
+
+                              <p className="text-sm font-mono font-extrabold text-neutral-900">
+                                $U {(item.price * item.quantity).toLocaleString('es-UY')}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Pie con resumen y CTAs */}
+              {cartItems.length > 0 && (
+                <div className="p-5 border-t border-neutral-200 bg-neutral-50 space-y-3.5">
+                  <div className="space-y-1.5 text-sm">
+                    <div className="flex items-center justify-between text-neutral-600">
+                      <span>Subtotal</span>
+                      <span className="font-mono font-semibold text-neutral-900">
+                        $U {cartTotal.toLocaleString('es-UY')}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-neutral-600">
+                      <span>Envío</span>
+                      <span
+                        className={`font-semibold ${
+                          qualifiesFreeShipping ? 'text-emerald-600' : 'text-neutral-900 font-mono'
+                        }`}
+                      >
+                        {qualifiesFreeShipping ? 'Gratis' : `$U ${shippingCost}`}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between pt-2 border-t border-neutral-200">
+                      <span className="font-extrabold text-neutral-900">Total estimado</span>
+                      <span className="text-lg font-mono font-black text-neutral-900">
+                        $U {estimatedFinalTotal.toLocaleString('es-UY')}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 pt-1">
+                    <Link
+                      href="/checkout-payment"
+                      onClick={handleNavigate}
+                      className="w-full py-3.5 px-4 bg-red-600 hover:bg-red-700 text-white font-extrabold uppercase tracking-wider text-xs sm:text-sm rounded-xl transition-all shadow-md shadow-red-600/20 flex items-center justify-center gap-2"
+                    >
+                      <span>Finalizar compra</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </Link>
+
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setIsCartOpen(false)}
+                        className="flex-1 py-2 text-xs font-semibold text-neutral-600 hover:text-neutral-900 transition-colors"
+                      >
+                        Seguir comprando
+                      </button>
+                      <span className="text-neutral-300">·</span>
+                      <Link
+                        href="/shopping-cart"
+                        onClick={handleNavigate}
+                        className="flex-1 py-2 text-center text-xs font-semibold text-neutral-600 hover:text-neutral-900 transition-colors"
+                      >
+                        Ver carrito completo
+                      </Link>
+                    </div>
+                  </div>
                 </div>
               )}
             </div>
-
-            {cartItems.length > 0 && (
-              <div className="p-5 border-t border-white/10 bg-black space-y-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-neutral-400 font-bold uppercase text-sm">{cart.estimatedTotal}</span>
-                  <span className="text-2xl font-black text-white">${cartTotal.toLocaleString('es-UY')}</span>
-                </div>
-                
-                {/* AHORA ABRE EL MODAL ELEGANTE EN VEZ DEL CONFIRM NATIVO */}
-                <button 
-                  onClick={() => setShowClearConfirm(true)} 
-                  className="w-full py-2 bg-neutral-900 border border-white/10 text-neutral-400 font-bold text-center rounded-lg hover:bg-neutral-800 hover:text-red-500 transition-colors flex items-center justify-center gap-2 text-xs uppercase tracking-wider"
-                >
-                  <Icon name="TrashIcon" size={14} /> {cart.emptyCartBtn}
-                </button>
-
-                <div className="grid gap-3">
-                    <Link href="/shopping-cart" onClick={handleNavigate} className="w-full py-3 border-2 border-white/20 text-white font-black uppercase tracking-wider text-center rounded-xl hover:bg-white hover:text-black transition-all text-sm">
-                        {cart.viewCartBtn}
-                    </Link>
-                    <Link href="/checkout-payment" onClick={handleNavigate} className="w-full py-3 bg-red-600 text-white font-black uppercase tracking-wider text-center rounded-xl hover:bg-red-700 transition-all shadow-lg shadow-red-600/30 text-sm">
-                        {cart.checkoutBtn}
-                    </Link>
-                </div>
-              </div>
-            )}
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* NUEVO: MODAL ELEGANTE DE CONFIRMACIÓN PARA VACIAR CARRITO */}
       {showClearConfirm && (

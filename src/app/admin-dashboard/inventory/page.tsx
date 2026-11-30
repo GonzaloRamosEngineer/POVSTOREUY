@@ -1,7 +1,4 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
-import Header from '@/components/common/Header';
-import Icon from '@/components/ui/AppIcon';
 import InventoryPageInteractive from './components/InventoryPageInteractive';
 
 export const metadata: Metadata = {
@@ -11,41 +8,17 @@ export const metadata: Metadata = {
 
 export default function AdminInventoryPage() {
   return (
-    <>
-      <Header isAdminMode={true} />
-      <main className="min-h-screen bg-background">
-        <div className="max-w-[1400px] mx-auto px-4 lg:px-6 py-10">
-          
-          {/* BOTÓN VOLVER - DISEÑO CON PRESENCIA */}
-          <div className="flex items-center mb-8">
-            <Link 
-              href="/admin-dashboard" 
-              className="flex items-center gap-2 px-4 py-2 bg-secondary/50 hover:bg-secondary text-secondary-foreground border border-border rounded-xl transition-all duration-200 group shadow-sm"
-            >
-              <Icon 
-                name="ArrowLeftIcon" 
-                size={18} 
-                className="transform group-hover:-translate-x-1 transition-transform text-red-500" 
-              />
-              <span className="font-bold tracking-tight">Volver al Dashboard</span>
-            </Link>
-          </div>
+    <div className="space-y-6">
+      <div className="bg-white rounded-2xl border border-neutral-200/80 shadow-sm px-5 py-4">
+        <h1 className="text-xl lg:text-2xl font-heading font-bold text-neutral-900">
+          Inventario y Kits
+        </h1>
+        <p className="text-xs lg:text-sm text-neutral-500 mt-0.5">
+          Gestioná productos, stock, precios, packs y estado de publicación.
+        </p>
+      </div>
 
-          <div className="mb-10">
-            <div className="flex items-center gap-3 mb-2">
-               <div className="w-1.5 h-8 bg-red-600 rounded-full" /> {/* Acento visual */}
-               <h1 className="text-4xl lg:text-5xl font-heading font-bold text-foreground tracking-tight">
-                Inventario
-              </h1>
-            </div>
-            <p className="text-lg text-muted-foreground ml-4">
-              Gestioná tus productos, stock, precios y estado de publicación.
-            </p>
-          </div>
-
-          <InventoryPageInteractive />
-        </div>
-      </main>
-    </>
+      <InventoryPageInteractive />
+    </div>
   );
 }

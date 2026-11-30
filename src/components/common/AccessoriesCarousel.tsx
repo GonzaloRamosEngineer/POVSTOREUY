@@ -94,6 +94,7 @@
         });
         
         window.dispatchEvent(new Event('cart-updated'));
+        window.dispatchEvent(new Event('open-cart-drawer'));
     };
 
     // NUEVO: Si después de filtrar no queda nada, el carrusel desaparece por completo.

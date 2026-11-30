@@ -1,100 +1,451 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import Icon from '@/components/ui/AppIcon';
+import { useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
+import Link from 'next/link';
+import {
+  ChevronLeft,
+  ChevronRight,
+  CreditCard,
+  Landmark,
+  MessageCircle,
+  Truck,
+} from 'lucide-react';
+import {
+  DEFAULT_HERO_CONFIG,
+  DEFAULT_HERO_SLIDE,
+  HERO_TRUST_ITEMS,
+  HeroConfig,
+  HeroSlide,
+  HeroTrustItem,
+} from '@/lib/hero/heroConfig';
 
 interface HeroSectionProps {
   onCtaClick: () => void;
-  // Mantenemos estas props para compatibilidad
-  basicStock: number; 
-  proStock: number;
+  heroConfig?: HeroConfig;
+  basicStock?: number;
+  proStock?: number;
 }
 
-const HeroSection = ({ onCtaClick }: HeroSectionProps) => {
-  const [isHydrated, setIsHydrated] = useState(false);
+function TrustIcon({ id }: { id: HeroTrustItem['id'] }) {
+  const cls = 'w-5 h-5 text-red-600';
+  switch (id) {
+    case 'shipping':
+      return <Truck className={cls} />;
+    case 'mercadopago':
+      return <CreditCard className={cls} />;
+    case 'transfer':
+      return <Landmark className={cls} />;
+    case 'whatsapp':
+      return <MessageCircle className={cls} />;
+  }
+}
 
-  useEffect(() => {
-    setIsHydrated(true);
-  }, []);
+function SlideMedia({
+  slide,
+  isMobile,
+  priority = false,
+}: {
+  slide: HeroSlide;
+  isMobile: boolean;
+  priority?: boolean;
+}) {
+  const url = (isMobile && slide.mobileMediaUrl) || slide.mediaUrl;
+  const isVideo =
+    slide.mediaType === 'video' &&
+    !(isMobile && slide.mobileMediaUrl && /\.(jpe?g|png|webp)(\?|$)/i.test(slide.mobileMediaUrl));
+  const isWebm = url.toLowerCase().split('?')[0].endsWith('.webm');
 
-  if (!isHydrated) {
+  if (isVideo) {
     return (
-      <section className="relative w-full min-h-[80vh] bg-neutral-900 flex flex-col justify-between">
-        <div className="flex-1 flex items-center justify-center">
-            <div className="animate-pulse w-3/4 h-32 bg-neutral-800 rounded-2xl"></div>
-        </div>
-      </section>
+      <video
+        key={url}
+        autoPlay
+        loop
+        muted
+        playsInline
+        className="w-full h-full object-cover"
+      >
+        <source src={url} type={isWebm ? 'video/webm' : 'video/mp4'} />
+      </video>
     );
   }
 
   return (
-    // CORRECCIÓN: Se eliminó "mt-16 md:mt-0" para que no haya huecos blancos en mobile
-    <section className="relative w-full min-h-[75vh] md:min-h-[85vh] flex flex-col justify-between bg-black overflow-hidden">
-      
-      {/* 1. VIDEO DE FONDO A PANTALLA COMPLETA (Escala de grises) */}
-      <div className="absolute inset-0 z-0">
-        <video
-          autoPlay
-          loop
-          muted
-          playsInline
-          className="w-full h-full object-cover grayscale-[40%] brightness-[0.35]"
+    <Image
+      src={url}
+      alt={slide.title || 'Banner POV Store Uruguay'}
+      fill
+      priority={priority}
+      sizes={isMobile ? '100vw' : '(max-width: 1280px) 92vw, 1260px'}
+      className="object-cover"
+    />
+  );
+}
+
+const HeroSection = ({
+  onCtaClick,
+  heroConfig = DEFAULT_HERO_CONFIG,
+}: HeroSectionProps) => {
+  const slides =
+    heroConfig.slides && heroConfig.slides.length > 0
+      ? heroConfig.slides
+      : [DEFAULT_HERO_SLIDE];
+
+  const [activeIdx, setActiveIdx] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const touchStartX = useRef<number | null>(null);
+
+  const [trustIdx, setTrustIdx] = useState(0);
+  const [trustPaused, setTrustPaused] = useState(false);
+  const trustTouchStartX = useRef<number | null>(null);
+  const trustTotal = HERO_TRUST_ITEMS.length;
+
+  const goTrustPrev = () => setTrustIdx((prev) => (prev - 1 + trustTotal) % trustTotal);
+  const goTrustNext = () => setTrustIdx((prev) => (prev + 1) % trustTotal);
+
+  useEffect(() => {
+    if (trustPaused) return;
+    const id = setInterval(() => {
+      setTrustIdx((prev) => (prev + 1) % trustTotal);
+    }, 3500);
+    return () => clearInterval(id);
+  }, [trustPaused, trustTotal]);
+
+  const safeIdx = activeIdx >= slides.length ? 0 : activeIdx;
+  const total = slides.length;
+  const hasMultiple = total > 1;
+
+  const goPrev = () => setActiveIdx((prev) => (prev - 1 + total) % total);
+  const goNext = () => setActiveIdx((prev) => (prev + 1) % total);
+
+  useEffect(() => {
+    if (!hasMultiple || paused) return;
+    const id = setInterval(() => {
+      setActiveIdx((prev) => (prev + 1) % total);
+    }, 6500);
+    return () => clearInterval(id);
+  }, [hasMultiple, paused, total]);
+
+  const currentSlide = slides[safeIdx];
+  const prevSlide = slides[(safeIdx - 1 + total) % total];
+  const nextSlide = slides[(safeIdx + 1) % total];
+
+  const renderSlideContent = (slide: HeroSlide, isMobile: boolean) => {
+    const inner = (
+      <>
+        <div className="absolute inset-0 z-0">
+          <SlideMedia slide={slide} isMobile={isMobile} priority />
+          {slide.showTextOverlay && (
+            <div
+              className="absolute inset-0 bg-black"
+              style={{ opacity: slide.overlayOpacity }}
+            />
+          )}
+        </div>
+
+        {slide.showTextOverlay && (
+          <div className="relative z-10 h-full flex flex-col items-center justify-center px-6 text-center max-w-4xl mx-auto">
+            {slide.title && (
+              <h1
+                className={`${
+                  isMobile
+                    ? 'text-3xl sm:text-4xl mb-3'
+                    : 'text-4xl lg:text-6xl mb-4'
+                } font-black italic text-white uppercase tracking-tighter drop-shadow-2xl leading-[1.08]`}
+              >
+                {slide.title}
+              </h1>
+            )}
+
+            {slide.subtitle && (
+              <p
+                className={`${
+                  isMobile ? 'text-sm mb-6' : 'text-base lg:text-lg mb-7'
+                } text-gray-200 max-w-xl mx-auto font-medium drop-shadow-md`}
+              >
+                {slide.subtitle}
+              </p>
+            )}
+
+            {slide.ctaLabel &&
+              (slide.ctaHref === '#packs-section' ? (
+                <button
+                  type="button"
+                  onClick={onCtaClick}
+                  className="bg-red-600 hover:bg-red-700 text-white font-black text-xs sm:text-sm px-8 py-3.5 rounded-full uppercase tracking-widest transition-all hover:scale-105 shadow-[0_10px_28px_rgba(220,38,38,0.45)]"
+                >
+                  {slide.ctaLabel}
+                </button>
+              ) : (
+                <Link
+                  href={slide.ctaHref}
+                  className="bg-red-600 hover:bg-red-700 text-white font-black text-xs sm:text-sm px-8 py-3.5 rounded-full uppercase tracking-widest transition-all hover:scale-105 shadow-[0_10px_28px_rgba(220,38,38,0.45)]"
+                >
+                  {slide.ctaLabel}
+                </Link>
+              ))}
+          </div>
+        )}
+      </>
+    );
+
+    if (!slide.showTextOverlay && slide.ctaHref) {
+      if (slide.ctaHref === '#packs-section') {
+        return (
+          <button
+            type="button"
+            onClick={onCtaClick}
+            className="relative block w-full h-full text-left cursor-pointer"
+            aria-label={slide.title || 'Ver promoción'}
+          >
+            {inner}
+          </button>
+        );
+      }
+      return (
+        <Link
+          href={slide.ctaHref}
+          className="relative block w-full h-full"
+          aria-label={slide.title || 'Ver promoción'}
         >
-          <source src="https://kdzhyalorvjqxhybtdil.supabase.co/storage/v1/object/public/media/BannerVideo.mp4" type="video/mp4" />
-        </video>
-        {/* Overlay oscuro extra para asegurar lectura perfecta */}
-        <div className="absolute inset-0 bg-black/30" />
+          {inner}
+        </Link>
+      );
+    }
+
+    return <div className="relative w-full h-full">{inner}</div>;
+  };
+
+  return (
+    <section
+      className="relative w-full bg-[#0B0C10] overflow-hidden"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+    >
+      {/* ==================== DESKTOP HERO (Peek Carousel) ==================== */}
+      <div className="hidden md:block pt-5 pb-4">
+        <div className="relative flex items-center justify-center">
+          {/* Left Peek */}
+          {hasMultiple && (
+            <button
+              type="button"
+              onClick={goPrev}
+              aria-label="Banner anterior"
+              className="hidden xl:block relative w-[90px] h-[380px] lg:h-[410px] mr-4 rounded-r-2xl overflow-hidden opacity-45 hover:opacity-70 transition-opacity flex-shrink-0 cursor-pointer"
+            >
+              <SlideMedia slide={prevSlide} isMobile={false} />
+            </button>
+          )}
+
+          {/* Main Active Desktop Slide */}
+          <div className="relative w-full max-w-[1260px] mx-auto px-4 xl:px-0">
+            <div className="relative w-full h-[380px] lg:h-[410px] rounded-2xl overflow-hidden bg-neutral-900 shadow-2xl border border-white/10">
+              {renderSlideContent(currentSlide, false)}
+            </div>
+
+            {hasMultiple && (
+              <>
+                <button
+                  type="button"
+                  onClick={goPrev}
+                  aria-label="Slide anterior"
+                  className="absolute left-2 xl:-left-5 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-white text-neutral-900 hover:bg-neutral-100 shadow-lg flex items-center justify-center transition-transform hover:scale-105"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={goNext}
+                  aria-label="Slide siguiente"
+                  className="absolute right-2 xl:-right-5 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-white text-neutral-900 hover:bg-neutral-100 shadow-lg flex items-center justify-center transition-transform hover:scale-105"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+              </>
+            )}
+          </div>
+
+          {/* Right Peek */}
+          {hasMultiple && (
+            <button
+              type="button"
+              onClick={goNext}
+              aria-label="Banner siguiente"
+              className="hidden xl:block relative w-[90px] h-[380px] lg:h-[410px] ml-4 rounded-l-2xl overflow-hidden opacity-45 hover:opacity-70 transition-opacity flex-shrink-0 cursor-pointer"
+            >
+              <SlideMedia slide={nextSlide} isMobile={false} />
+            </button>
+          )}
+        </div>
+
+        {/* Dots Desktop */}
+        {hasMultiple && (
+          <div className="flex items-center justify-center gap-2 mt-3.5">
+            {slides.map((s, idx) => (
+              <button
+                key={s.id || idx}
+                type="button"
+                onClick={() => setActiveIdx(idx)}
+                aria-label={`Ir al banner ${idx + 1}`}
+                className={`h-1.5 rounded-full transition-all ${
+                  idx === safeIdx ? 'w-6 bg-red-600' : 'w-2 bg-white/30 hover:bg-white/50'
+                }`}
+              />
+            ))}
+          </div>
+        )}
       </div>
 
-      {/* 2. CONTENIDO CENTRAL (Textos y Botón) */}
-      <div className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 w-full max-w-6xl mx-auto text-center pt-10 pb-20">
-        
-        {/* Título Principal (FORZADO A 2 RENGLONES PERFECTOS) */}
-        <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-black italic text-white uppercase tracking-tighter mb-6 drop-shadow-2xl leading-[1.1] w-full">
-          <span className="block">GRABÁ TU VIDA EN POV</span>
-          
-        </h1>
+      {/* ==================== MOBILE HERO (Square 1:1 Creative) ==================== */}
+      <div
+        className="md:hidden px-3 pt-3 pb-2"
+        onTouchStart={(e) => {
+          touchStartX.current = e.touches[0]?.clientX ?? null;
+        }}
+        onTouchEnd={(e) => {
+          if (!hasMultiple || touchStartX.current === null) return;
+          const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
+          const delta = endX - touchStartX.current;
+          if (Math.abs(delta) > 40) {
+            if (delta < 0) goNext();
+            else goPrev();
+          }
+          touchStartX.current = null;
+        }}
+      >
+        <div className="relative w-full aspect-square max-h-[420px] rounded-2xl overflow-hidden bg-neutral-900 shadow-xl border border-white/10">
+          {renderSlideContent(currentSlide, true)}
+        </div>
 
-        {/* Subtítulo */}
-        <p className="text-base sm:text-lg md:text-xl text-gray-200 mb-10 max-w-2xl mx-auto font-medium drop-shadow-md">
-          Cámaras y kits para capturar cada momento
-        </p>
-
-        {/* Botón de Acción Rojo */}
-        <button
-          onClick={onCtaClick}
-          className="bg-red-600 hover:bg-red-700 text-white font-black text-sm md:text-base px-10 py-4 md:py-5 rounded-full uppercase tracking-widest transition-all transform hover:scale-105 hover:-translate-y-1 shadow-[0_10px_30px_rgba(220,38,38,0.5)] flex items-center gap-3"
-        >
-          VER KITS
-        </button>
+        {hasMultiple && (
+          <div className="flex items-center justify-center gap-1.5 mt-3">
+            {slides.map((s, idx) => (
+              <button
+                key={s.id || idx}
+                type="button"
+                onClick={() => setActiveIdx(idx)}
+                aria-label={`Ir al banner ${idx + 1}`}
+                className={`h-1.5 rounded-full transition-all ${
+                  idx === safeIdx ? 'w-5 bg-red-600' : 'w-1.5 bg-white/30'
+                }`}
+              />
+            ))}
+          </div>
+        )}
       </div>
 
-      {/* 3. BARRA DE CONFIANZA INFERIOR (Renovada y Minimalista) */}
-      <div className="relative z-20 bg-white border-b border-gray-200 w-full py-4 shadow-sm">
-        <div className="max-w-5xl mx-auto px-4 flex flex-col md:flex-row justify-center md:justify-between items-center gap-4 md:gap-8 text-[11px] sm:text-xs md:text-sm font-black text-gray-800 uppercase tracking-widest">
-          
-          <div className="flex items-center gap-3 group">
-            <Icon name="TruckIcon" className="text-red-600 group-hover:scale-110 transition-transform" size={20} /> 
-            <span>ENVÍOS NACIONALES</span>
-          </div>
-          
-          <div className="hidden md:block w-1.5 h-1.5 rounded-full bg-gray-300"></div>
+      {/* ==================== 4 TARJETAS DE BENEFICIOS ELEVADAS ==================== */}
+      <div className="max-w-[1260px] mx-auto px-0 md:px-4 xl:px-0 pt-2 pb-5 md:pt-3 md:pb-6">
+        {/* Desktop: 4 tarjetas blancas limpias */}
+        <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          {HERO_TRUST_ITEMS.map((item) => (
+            <div
+              key={item.id}
+              className="bg-white rounded-2xl px-4 py-3.5 shadow-sm flex items-center gap-3 hover:shadow-md transition-shadow"
+            >
+              <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center flex-shrink-0">
+                <TrustIcon id={item.id} />
+              </div>
+              <div className="min-w-0 text-left">
+                <p className="text-[13px] font-extrabold text-neutral-900 leading-tight truncate">
+                  {item.title}
+                </p>
+                <p className="text-xs text-neutral-500 leading-snug mt-0.5 line-clamp-2">
+                  {item.subtitle}
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
 
-          <div className="flex items-center gap-3 group">
-            <Icon name="ShieldCheckIcon" className="text-red-600 group-hover:scale-110 transition-transform" size={20} /> 
-            <span>GARANTÍA OFICIAL</span>
-          </div>
-          
-          <div className="hidden md:block w-1.5 h-1.5 rounded-full bg-gray-300"></div>
+        {/* Mobile: Carrusel centrado auto-rotativo con peek simétrico izquierda/derecha */}
+        <div
+          className="md:hidden relative overflow-hidden py-1"
+          onTouchStart={(e) => {
+            setTrustPaused(true);
+            trustTouchStartX.current = e.touches[0]?.clientX ?? null;
+          }}
+          onTouchEnd={(e) => {
+            if (trustTouchStartX.current !== null) {
+              const endX = e.changedTouches[0]?.clientX ?? trustTouchStartX.current;
+              const delta = endX - trustTouchStartX.current;
+              if (Math.abs(delta) > 35) {
+                if (delta < 0) goTrustNext();
+                else goTrustPrev();
+              }
+            }
+            trustTouchStartX.current = null;
+            setTimeout(() => setTrustPaused(false), 4000);
+          }}
+        >
+          {(() => {
+            const prevItem = HERO_TRUST_ITEMS[(trustIdx - 1 + trustTotal) % trustTotal];
+            const currItem = HERO_TRUST_ITEMS[trustIdx];
+            const nextItem = HERO_TRUST_ITEMS[(trustIdx + 1) % trustTotal];
 
-          <div className="flex items-center gap-3 group">
-            <Icon name="CreditCardIcon" className="text-red-600 group-hover:scale-110 transition-transform" size={20} /> 
-            <span>PAGOS SEGUROS</span>
-          </div>
+            const renderTrustCard = (
+              item: HeroTrustItem,
+              variant: 'prev' | 'active' | 'next'
+            ) => {
+              const isActive = variant === 'active';
+              return (
+                <button
+                  key={`${variant}-${item.id}`}
+                  type="button"
+                  onClick={
+                    variant === 'prev'
+                      ? goTrustPrev
+                      : variant === 'next'
+                        ? goTrustNext
+                        : undefined
+                  }
+                  className={`flex-shrink-0 w-[76vw] max-w-[300px] bg-white rounded-2xl px-4 py-3.5 flex items-center gap-3 text-left transition-all duration-300 ${
+                    isActive
+                      ? 'opacity-100 scale-100 shadow-lg'
+                      : 'opacity-45 scale-95 cursor-pointer'
+                  }`}
+                >
+                  <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center flex-shrink-0">
+                    <TrustIcon id={item.id} />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-extrabold text-neutral-900 leading-tight truncate">
+                      {item.title}
+                    </p>
+                    <p className="text-xs text-neutral-500 leading-snug mt-0.5 line-clamp-2">
+                      {item.subtitle}
+                    </p>
+                  </div>
+                </button>
+              );
+            };
 
+            return (
+              <div className="flex items-center justify-center gap-2.5">
+                {renderTrustCard(prevItem, 'prev')}
+                {renderTrustCard(currItem, 'active')}
+                {renderTrustCard(nextItem, 'next')}
+              </div>
+            );
+          })()}
+
+          {/* Indicadores discretos */}
+          <div className="flex items-center justify-center gap-1.5 mt-2.5">
+            {HERO_TRUST_ITEMS.map((item, idx) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTrustIdx(idx)}
+                aria-label={`Ver beneficio ${item.title}`}
+                className={`h-1 rounded-full transition-all ${
+                  idx === trustIdx ? 'w-4 bg-red-600' : 'w-1.5 bg-white/25'
+                }`}
+              />
+            ))}
+          </div>
         </div>
       </div>
-      
     </section>
   );
 };

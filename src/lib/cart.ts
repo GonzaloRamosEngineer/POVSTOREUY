@@ -83,21 +83,33 @@ function normalizeCartItem(raw: any): CartItem | null {
 
 export function readCart(): CartItem[] {
   if (typeof window === 'undefined') return [];
-  const parsed = safeParse(window.localStorage.getItem(CART_KEY));
-  if (!Array.isArray(parsed)) return [];
-  return parsed
-    .map((it: any) => normalizeCartItem(it))
-    .filter(Boolean) as CartItem[];
+  try {
+    const parsed = safeParse(window.localStorage.getItem(CART_KEY));
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((it: any) => normalizeCartItem(it))
+      .filter(Boolean) as CartItem[];
+  } catch {
+    return [];
+  }
 }
 
 export function writeCart(items: CartItem[]) {
   if (typeof window === 'undefined') return;
-  window.localStorage.setItem(CART_KEY, JSON.stringify(items));
+  try {
+    window.localStorage.setItem(CART_KEY, JSON.stringify(items));
+  } catch {
+    // localStorage bloqueado o sin cuota (modo privado / WebView / crawler)
+  }
 }
 
 export function clearCart() {
   if (typeof window === 'undefined') return;
-  window.localStorage.removeItem(CART_KEY);
+  try {
+    window.localStorage.removeItem(CART_KEY);
+  } catch {
+    // localStorage bloqueado o inaccesible
+  }
 }
 
 /**

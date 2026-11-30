@@ -27,7 +27,7 @@ export async function adminFetch<T = any>(
     ...(init.headers as Record<string, string> | undefined),
   };
   if (token) headers.Authorization = `Bearer ${token}`;
-  if (init.body && !headers['Content-Type']) {
+  if (init.body && !(init.body instanceof FormData) && !headers['Content-Type']) {
     headers['Content-Type'] = 'application/json';
   }
 

@@ -1,4 +1,4 @@
-import Icon from '@/components/ui/AppIcon';
+import { AlertTriangle, CheckCircle2, Clock, CreditCard, XCircle } from 'lucide-react';
 
 interface Payment {
   id: string;
@@ -14,106 +14,103 @@ interface PaymentMonitoringProps {
 }
 
 export default function PaymentMonitoring({ payments }: PaymentMonitoringProps) {
-  const getStatusColor = (status: string) => {
+  const pendingPayments = payments.filter((p) => p.status === 'pending');
+
+  const getBadge = (status: Payment['status']) => {
     switch (status) {
       case 'completed':
-        return 'bg-success/10 text-success';
+        return {
+          label: 'Acreditado',
+          cls: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+          icon: <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />,
+        };
       case 'pending':
-        return 'bg-warning/10 text-warning';
+        return {
+          label: 'Pendiente',
+          cls: 'bg-amber-50 text-amber-700 border-amber-200',
+          icon: <Clock className="w-4 h-4 text-amber-600 flex-shrink-0" />,
+        };
       case 'failed':
-        return 'bg-error/10 text-error';
-      default:
-        return 'bg-muted text-muted-foreground';
+        return {
+          label: 'Fallido',
+          cls: 'bg-red-50 text-red-700 border-red-200',
+          icon: <XCircle className="w-4 h-4 text-red-600 flex-shrink-0" />,
+        };
     }
   };
-
-  const getStatusIcon = (status: string) => {
-    switch (status) {
-      case 'completed':
-        return 'CheckCircleIcon';
-      case 'pending':
-        return 'ClockIcon';
-      case 'failed':
-        return 'XCircleIcon';
-      default:
-        return 'QuestionMarkCircleIcon';
-    }
-  };
-
-  const getStatusText = (status: string) => {
-    switch (status) {
-      case 'completed':
-        return 'Completado';
-      case 'pending':
-        return 'Pendiente';
-      case 'failed':
-        return 'Fallido';
-      default:
-        return status;
-    }
-  };
-
-  const pendingPayments = payments.filter(p => p.status === 'pending');
 
   return (
-    <div className="bg-card rounded-lg p-6 card-elevation">
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-3">
-          <Icon name="CreditCardIcon" size={24} className="text-primary" variant="solid" />
-          <h3 className="text-lg font-heading font-semibold text-foreground">Monitoreo de Pagos</h3>
+    <div className="bg-white rounded-2xl p-5 lg:p-6 border border-neutral-200/80 shadow-sm flex flex-col justify-between">
+      <div>
+        <div className="flex items-center justify-between gap-3 mb-4">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-neutral-100 text-neutral-700 flex items-center justify-center">
+              <CreditCard className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-heading font-bold text-neutral-900">
+                Últimos pagos
+              </h3>
+              <p className="text-xs text-neutral-500">Actividad reciente de cobros</p>
+            </div>
+          </div>
+
+          {pendingPayments.length > 0 && (
+            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
+              {pendingPayments.length} pendientes
+            </span>
+          )}
         </div>
-        {pendingPayments.length > 0 && (
-          <span className="inline-flex items-center justify-center px-3 py-1 bg-warning/10 text-warning rounded-full text-sm font-medium">
-            {pendingPayments.length} pendientes
-          </span>
+
+        {payments.length === 0 ? (
+          <p className="text-sm text-neutral-500 py-6 text-center">
+            No hay pagos registrados en los últimos 30 días.
+          </p>
+        ) : (
+          <div className="space-y-2.5">
+            {payments.slice(0, 5).map((payment) => {
+              const badge = getBadge(payment.status);
+              return (
+                <div
+                  key={payment.id}
+                  className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-neutral-50 border border-neutral-200/70"
+                >
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    {badge.icon}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-neutral-900 truncate">
+                        {payment.customer}
+                      </p>
+                      <p className="text-xs text-neutral-500 mt-0.5">
+                        {payment.method} · {payment.date}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2.5 flex-shrink-0">
+                    <span className="text-sm font-mono font-bold text-neutral-900 whitespace-nowrap">
+                      $U {payment.amount.toLocaleString('es-UY')}
+                    </span>
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap ${badge.cls}`}
+                    >
+                      {badge.label}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         )}
       </div>
 
-      <div className="space-y-3">
-        {payments.slice(0, 5).map((payment) => (
-          <div
-            key={payment.id}
-            className="flex items-center justify-between p-4 bg-muted rounded-lg hover:bg-muted/80 transition-smooth"
-          >
-            <div className="flex items-center gap-3 flex-1 min-w-0">
-              <Icon
-                name={getStatusIcon(payment.status) as any}
-                size={20}
-                className={payment.status === 'completed' ? 'text-success' : payment.status === 'pending' ? 'text-warning' : 'text-error'}
-                variant="solid"
-              />
-              <div className="flex-1 min-w-0">
-                <h4 className="text-sm font-medium text-foreground truncate">{payment.customer}</h4>
-                <div className="flex items-center gap-2 mt-1">
-                  <span className="text-xs text-muted-foreground">{payment.method}</span>
-                  <span className="text-xs text-muted-foreground">•</span>
-                  <span className="text-xs text-muted-foreground">{payment.date}</span>
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center gap-3 ml-3">
-              <span className="text-sm font-mono font-medium text-primary whitespace-nowrap">
-                ${payment.amount.toLocaleString('es-UY')}
-              </span>
-              <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium whitespace-nowrap ${getStatusColor(payment.status)}`}>
-                {getStatusText(payment.status)}
-              </span>
-            </div>
-          </div>
-        ))}
-      </div>
-
       {pendingPayments.length > 0 && (
-        <div className="mt-4 p-4 bg-warning/10 border border-warning/20 rounded-lg">
-          <div className="flex items-start gap-3">
-            <Icon name="ExclamationTriangleIcon" size={20} className="text-warning flex-shrink-0 mt-0.5" variant="solid" />
-            <div className="flex-1">
-              <h4 className="text-sm font-medium text-warning mb-1">Transferencias bancarias pendientes</h4>
-              <p className="text-xs text-muted-foreground">
-                Hay {pendingPayments.length} transferencia(s) bancaria(s) que requieren verificación manual.
-              </p>
-            </div>
-          </div>
+        <div className="mt-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 flex items-start gap-2.5">
+          <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+          <p className="text-xs text-amber-900">
+            Hay <strong>{pendingPayments.length}</strong> pago(s) pendiente(s) de verificación
+            manual. Podés confirmarlos abriendo el pedido en la tabla superior.
+          </p>
         </div>
       )}
     </div>

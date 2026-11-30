@@ -7,7 +7,6 @@ import OrderHistorySection from './OrderHistorySection';
 import InventoryAlerts from './InventoryAlerts';
 import RevenueChart from './RevenueChart';
 import PaymentMonitoring from './PaymentMonitoring';
-import QuickActions from './QuickActions';
 import { getSupabaseBrowserClient } from '@/lib/supabaseClient';
 
 // Tipos sincronizados con el flujo de despacho
@@ -414,103 +413,124 @@ export default function AdminDashboardInteractive() {
 
   if (loading) {
     return (
-      <div className="space-y-8 animate-pulse p-4">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {[1, 2, 3].map(i => <div key={i} className="h-32 bg-muted rounded-lg" />)}
+      <div className="space-y-6 animate-pulse">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="h-32 bg-neutral-200 rounded-2xl" />
+          ))}
         </div>
-        <div className="h-96 bg-muted rounded-lg" />
+        <div className="h-80 bg-neutral-200 rounded-2xl" />
       </div>
     );
   }
 
+  const avgTicket =
+    metrics.completedOrders > 0
+      ? Math.round(metrics.revenue / metrics.completedOrders)
+      : 0;
+  const lowStockCount = inventory.filter((i) => i.status !== 'normal').length;
+  const conversionPct = (
+    (metrics.completedOrders / (metrics.totalOrders || 1)) *
+    100
+  ).toFixed(1);
+
   return (
-    <div className="space-y-8">
-      {/* 📊 Métricas Principales de Órdenes */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <MetricCard 
-          title="Volumen Total" 
-          value={String(metrics.totalOrders)} 
-          change={12.5} 
-          icon="ShoppingBagIcon" 
-          trend="up" 
+    <div className="space-y-6">
+      {/* 1. KPIs REALES (Últimos 30 días, sin porcentajes hardcodeados) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <MetricCard
+          title="Caja real (30 días)"
+          value={toCurrencyUYU(metrics.revenue)}
+          subtitle={
+            metrics.completedOrders > 0
+              ? `${metrics.completedOrders} pagos · Ticket prom. ${toCurrencyUYU(avgTicket)}`
+              : 'Sin ventas acreditadas en 30 días'
+          }
+          icon="CurrencyDollarIcon"
+          tone="emerald"
         />
-        <MetricCard 
-          title="Completadas y Pagadas" 
-          value={String(metrics.completedOrders)} 
-          change={0} 
-          icon="CheckBadgeIcon" 
-          trend="up" 
+        <MetricCard
+          title="Para despachar"
+          value={String(metrics.pendingPaid)}
+          subtitle="Pedidos pagos pendientes de entrega"
+          icon="TruckIcon"
+          tone={metrics.pendingPaid > 0 ? 'amber' : 'emerald'}
+          badge={metrics.pendingPaid > 0 ? 'Acción requerida' : 'Al día'}
         />
-        <MetricCard 
-          title="Pendientes (Pagadas)" 
-          value={String(metrics.pendingPaid)} 
-          change={0} 
-          icon="CurrencyDollarIcon" 
-          trend="up" 
+        <MetricCard
+          title="Pagos sin acreditar"
+          value={String(metrics.pendingUnpaid)}
+          subtitle="Transferencias o MP pendientes"
+          icon="ClockIcon"
+          tone={metrics.pendingUnpaid > 0 ? 'red' : 'neutral'}
         />
-        <MetricCard 
-          title="Pendientes (Sin Pago)" 
-          value={String(metrics.pendingUnpaid)} 
-          change={0} 
-          icon="ClockIcon" 
-          trend="down" 
-        />
-      </div>
-
-      {/* 💰 Métricas de Negocio */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <MetricCard 
-          title="Caja Real (UYU)" 
-          value={toCurrencyUYU(metrics.revenue)} 
-          change={8.2} 
-          icon="CurrencyDollarIcon" 
-          trend="up" 
-        />
-        <MetricCard 
-          title="Órdenes Canceladas" 
-          value={String(metrics.cancelledOrders)} 
-          change={0} 
-          icon="XCircleIcon" 
-          trend="down" 
-        />
-        <MetricCard 
-          title="Stock Total" 
-          value={String(metrics.stockTotal)} 
-          change={-2.4} 
-          icon="CubeIcon" 
-          trend="down" 
-        />
-        <MetricCard 
-          title="Tasa Conversión" 
-          value={`${((metrics.completedOrders / (metrics.totalOrders || 1)) * 100).toFixed(1)}%`} 
-          change={1.2} 
-          icon="ChartBarIcon" 
-          trend="up" 
+        <MetricCard
+          title="Stock activo total"
+          value={`${metrics.stockTotal} u.`}
+          subtitle={
+            lowStockCount > 0
+              ? `${lowStockCount} producto(s) con stock bajo`
+              : 'Todos los productos con stock saludable'
+          }
+          icon="CubeIcon"
+          tone={lowStockCount > 0 ? 'red' : 'emerald'}
         />
       </div>
 
-      {/* Gráficos de Ingresos (Daily/Weekly/Monthly) */}
-      <RevenueChart dailyData={dailyData} weeklyData={weeklyData} monthlyData={monthlyData} />
+      {/* Resumen compacto de 30 días */}
+      <div className="bg-white rounded-xl border border-neutral-200/80 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-neutral-600">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          <span>
+            <strong className="text-neutral-900">Volumen (30d):</strong> {metrics.totalOrders} pedidos
+          </span>
+          <span>
+            <strong className="text-neutral-900">Pagados:</strong> {metrics.completedOrders}
+          </span>
+          <span>
+            <strong className="text-neutral-900">Cancelados:</strong> {metrics.cancelledOrders}
+          </span>
+          <span>
+            <strong className="text-neutral-900">Tasa de acreditación:</strong> {conversionPct}%
+          </span>
+        </div>
+        <span className="text-[11px] text-neutral-400">Datos reales de Supabase</span>
+      </div>
 
-      {/* Tabla de Pedidos Recientes */}
-      <div className="bg-card rounded-lg p-6 card-elevation border border-border">
-        <div className="flex items-center justify-between mb-6">
-          <h3 className="text-lg font-heading font-semibold text-foreground">Pedidos Recientes</h3>
-          <span className="text-sm text-muted-foreground">Últimos 30 días</span>
+      {/* 2. PEDIDOS RECIENTES (Foco operativo diario) */}
+      <div className="bg-white rounded-2xl p-5 lg:p-6 border border-neutral-200/80 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
+          <div>
+            <h2 className="text-base lg:text-lg font-heading font-bold text-neutral-900">
+              Pedidos recientes
+            </h2>
+            <p className="text-xs text-neutral-500">
+              Últimos 30 días · Hacé clic en un pedido para confirmar pago o cargar tracking DAC
+            </p>
+          </div>
+          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-neutral-100 text-neutral-700">
+            {orders.length} pedidos
+          </span>
         </div>
         <OrdersTable orders={orders as any} onRefresh={refreshOnlyOrders} />
       </div>
 
-      {/* Historial filtrable (todo el histórico) */}
+      {/* 3. HISTORIAL COMPLETO FILTRABLE */}
       <OrderHistorySection />
 
-      {/* Inventario y Pagos */}
+      {/* 4. ALERTAS DE INVENTARIO + PAGOS */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <InventoryAlerts items={inventory} />
         <PaymentMonitoring payments={payments} />
       </div>
 
-      <QuickActions actions={quickActions} />
+      {/* 5. GRÁFICO DE INGRESOS */}
+      <div className="bg-white rounded-2xl border border-neutral-200/80 shadow-sm overflow-hidden">
+        <RevenueChart
+          dailyData={dailyData}
+          weeklyData={weeklyData}
+          monthlyData={monthlyData}
+        />
+      </div>
     </div>
   );
 }

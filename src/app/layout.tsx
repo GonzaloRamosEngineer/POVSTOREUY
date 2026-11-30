@@ -5,9 +5,12 @@ import Header from '@/components/common/Header';
 import Footer from '@/components/common/Footer';
 import WhatsAppButton from '@/components/common/WhatsAppButton';
 import MetaPixel from '@/components/analytics/MetaPixel';
+import { getHeroConfig } from '@/lib/hero/getHeroConfig';
 
 // <-- AGREGAMOS LA IMPORTACIÓN DEL TOASTER AQUÍ -->
 import { Toaster } from 'react-hot-toast';
+
+export const dynamic = 'force-dynamic';
 
 export const viewport: Viewport = {
   width: 'device-width',
@@ -40,18 +43,26 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const heroConfig = await getHeroConfig();
+  const hasMarquee = Boolean(
+    heroConfig.marquee?.enabled && heroConfig.marquee.messages.length > 0
+  );
+
   return (
-    <html lang="es">
-      <body className="bg-[#F9F9F9] text-gray-900 min-h-screen flex flex-col font-sans">
+    <html lang="es" suppressHydrationWarning>
+      <body
+        suppressHydrationWarning
+        className="bg-[#F9F9F9] text-gray-900 min-h-screen flex flex-col font-sans"
+      >
         <MetaPixel />
-        <Header />
+        <Header marqueeConfig={heroConfig.marquee} />
         
-        <main className="flex-grow pt-16">
+        <main className={`flex-grow ${hasMarquee ? 'pt-[102px]' : 'pt-16'}`}>
             {children}
         </main>
 

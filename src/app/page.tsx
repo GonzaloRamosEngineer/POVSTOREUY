@@ -4,6 +4,8 @@
 import type { Metadata } from 'next';
 // Importamos el componente principal desde su ubicación original
 import HomepageInteractive from '@/app/homepage/components/HomepageInteractive';
+import { getHeroConfig } from '@/lib/hero/getHeroConfig';
+import { getHomeReviews } from '@/lib/reviews/getHomeReviews';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,8 +36,17 @@ export const metadata: Metadata = {
   },
 };
 
-export default function Page() {
-  return <HomepageInteractive />;
+export default async function Page() {
+  const [heroConfig, reviewsSummary] = await Promise.all([
+    getHeroConfig(),
+    getHomeReviews(6),
+  ]);
+  return (
+    <HomepageInteractive
+      initialHeroConfig={heroConfig}
+      initialReviews={reviewsSummary}
+    />
+  );
 }
 
 
