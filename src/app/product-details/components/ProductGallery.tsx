@@ -103,18 +103,11 @@ export default function ProductGallery({ images = [], productName }: ProductGall
   return (
     <>
       {/* ── Galería principal ── */}
-      <div className="space-y-4 select-none">
+      <div className="space-y-3 select-none">
         <div
-          className="relative bg-white border border-gray-100 rounded-2xl overflow-hidden h-[300px] md:aspect-square md:h-auto group shadow-sm cursor-zoom-in"
+          className="relative bg-white border border-neutral-200/80 rounded-2xl overflow-hidden aspect-square p-2 sm:p-4 group shadow-sm cursor-zoom-in flex items-center justify-center"
           onClick={() => selectedImage.type === 'image' && openLightbox(safeIndex)}
         >
-          {/* Badge */}
-          <div className="absolute top-4 right-4 z-30 pointer-events-none">
-            <span className="px-4 py-1.5 bg-[#1ED760] text-black text-[13px] font-bold tracking-wide rounded-full shadow-md">
-              ENVÍO GRATIS
-            </span>
-          </div>
-
           {selectedImage.type === 'video' ? (
             <div
               className="w-full h-full flex items-center justify-center bg-gray-50"

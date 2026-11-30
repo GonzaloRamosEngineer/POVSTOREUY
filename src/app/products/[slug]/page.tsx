@@ -3,12 +3,9 @@ import { notFound } from 'next/navigation';
 
 // --- COMPONENTES DEL PRODUCTO ---
 import ProductDetailsInteractive from '@/app/product-details/components/ProductDetailsInteractive';
-import DynamicStoryRenderer, { StoryBlock } from '@/app/product-details/components/DynamicStoryRenderer';
-import TechSpecsTable from '@/app/product-details/components/TechSpecsTable';
-// import ProductComparison from '@/app/product-details/components/ProductComparison';
-import ProductFAQ from '@/app/product-details/components/ProductFAQ';
-// import CommunitySection from '@/app/product-details/components/CommunitySection';
-import ProductReviewsSection from '@/app/product-details/components/ProductReviewsSection';
+import ProductTabsSection from '@/app/product-details/components/ProductTabsSection';
+import ProductRelatedSection from '@/app/product-details/components/ProductRelatedSection';
+import type { StoryBlock } from '@/app/product-details/components/DynamicStoryRenderer';
 
 // --- UTILIDADES Y TIPOS ---
 import { normalizeReviewRow } from '@/lib/reviews';
@@ -130,11 +127,10 @@ export default async function ProductPage({ params }: Props) {
   ];
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-[#F9F9F9]">
       {/* ✅ NO renderizamos Header acá porque ya viene desde layout.tsx */}
-
       <main className="pt-0">
-        <section id="overview" className="max-w-7xl mx-auto px-4 py-0 md:py-0">
+        <section id="overview">
           <ProductDetailsInteractive
             productInitial={
               {
@@ -148,45 +144,16 @@ export default async function ProductPage({ params }: Props) {
           />
         </section>
 
-        {product.story_content && (
-          <section className="w-full">
-            <DynamicStoryRenderer
-              content={product.story_content as unknown as StoryBlock[]}
-            />
-          </section>
-        )}
+        <ProductTabsSection
+          description={product.description}
+          features={product.features}
+          storyContent={(product.story_content as unknown as StoryBlock[]) || null}
+          techSpecs={product.tech_specs}
+          reviews={reviews}
+          faqs={product.faq_content}
+        />
 
-        {/* <CommunitySection /> */}
-
-        <div id="specs" className="py-24 bg-gray-50 border-t border-gray-100">
-          <div className="max-w-7xl mx-auto px-4">
-            <TechSpecsTable specs={product.tech_specs} />
-          </div>
-        </div>
-
-        {/*
-        <div id="compare" className="py-24 border-t border-gray-100 bg-white">
-          <div className="max-w-7xl mx-auto px-4">
-            <h2 className="text-3xl md:text-4xl font-bold text-center mb-12 text-gray-900">
-              Comparativa de Modelos
-            </h2>
-            <ProductComparison
-              currentProduct={{ ...product, rating: averageRatingValue, review_count: totalReviewsCount } as any}
-              otherProducts={otherProducts as unknown as any[]}
-            />
-          </div>
-        </div>
-        */}
-
-        <div id="reviews" className="py-24 bg-gray-50 border-t border-gray-100">
-          <ProductReviewsSection reviews={reviews} />
-        </div>
-
-        {product.faq_content && product.faq_content.length > 0 && (
-          <div id="faq" className="py-24 bg-white border-t border-gray-100">
-            <ProductFAQ faqs={product.faq_content} />
-          </div>
-        )}
+        <ProductRelatedSection currentProductId={product.id} />
       </main>
     </div>
   );
