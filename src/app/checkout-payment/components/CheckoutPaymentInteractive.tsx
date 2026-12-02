@@ -90,6 +90,7 @@ type PaymentOption = 'card_brick' | 'bank_transfer' | 'mp_pro';
 
 const PICKUP_ADDRESS =
   'José Enrique Rodó 2219, 11200 Montevideo, Departamento de Montevideo';
+const CHECKOUT_DRAFT_KEY = 'povstore_checkout_draft';
 
 function isCustomerInfoValid(ci: CustomerInfo, method: DeliveryMethod) {
   const baseOk =
@@ -162,11 +163,46 @@ export default function CheckoutPaymentInteractive() {
     paymentOption === 'bank_transfer' ? 'bank_transfer' : 'mercadopago';
 
   useEffect(() => {
-    setIsHydrated(true);
     setCart(readCart());
     if (typeof window !== 'undefined' && window.innerWidth < 1024) {
       setIsSummaryExpanded(false);
     }
+
+    // Restaurar borrador de datos del cliente (útil si vuelve desde Mercado Pago o cambia de método)
+    try {
+      const rawDraft = window.sessionStorage.getItem(CHECKOUT_DRAFT_KEY);
+      if (rawDraft) {
+        const parsed = JSON.parse(rawDraft) as {
+          customerInfo?: Partial<CustomerInfo>;
+          deliveryMethod?: DeliveryMethod;
+        };
+        const restoredDelivery: DeliveryMethod =
+          parsed?.deliveryMethod === 'pickup' ? 'pickup' : 'delivery';
+        const restoredCustomer: CustomerInfo = {
+          email: parsed?.customerInfo?.email || '',
+          fullName: parsed?.customerInfo?.fullName || '',
+          phone: parsed?.customerInfo?.phone || '',
+          document: parsed?.customerInfo?.document || '',
+          address: parsed?.customerInfo?.address || '',
+          city: parsed?.customerInfo?.city || '',
+          department: parsed?.customerInfo?.department || 'Montevideo',
+          neighborhood: parsed?.customerInfo?.neighborhood || '',
+          postalCode: parsed?.customerInfo?.postalCode || '',
+        };
+        setDeliveryMethod(restoredDelivery);
+        setCustomerInfo(restoredCustomer);
+
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('step') === '2' && isCustomerInfoValid(restoredCustomer, restoredDelivery)) {
+          setStep(2);
+        }
+      }
+    } catch {
+      // sessionStorage bloqueado o corrupto — seguimos con formulario vacío
+    }
+
+    setIsHydrated(true);
+
     const matchbotToken = window.sessionStorage.getItem('povstore_matchbot_intent_token');
     if (matchbotToken && !window.sessionStorage.getItem('povstore_matchbot_checkout_started')) {
       window.sessionStorage.setItem('povstore_matchbot_checkout_started', '1');
@@ -178,6 +214,19 @@ export default function CheckoutPaymentInteractive() {
       });
     }
   }, []);
+
+  // Persistir borrador mientras el usuario completa el checkout en esta pestaña
+  useEffect(() => {
+    if (!isHydrated) return;
+    try {
+      window.sessionStorage.setItem(
+        CHECKOUT_DRAFT_KEY,
+        JSON.stringify({ customerInfo, deliveryMethod })
+      );
+    } catch {
+      // ignore
+    }
+  }, [isHydrated, customerInfo, deliveryMethod]);
 
   const refreshCart = useCallback(() => {
     setCart(readCart());
@@ -319,6 +368,9 @@ export default function CheckoutPaymentInteractive() {
   const handleBrickSuccess = useCallback(
     (result: BrickPaymentResult) => {
       clearCart();
+      try {
+        window.sessionStorage.removeItem(CHECKOUT_DRAFT_KEY);
+      } catch {}
       const params = new URLSearchParams({
         orderId: result.orderId,
         status: result.status === 'approved' ? 'success' : 'pending',
@@ -373,6 +425,9 @@ export default function CheckoutPaymentInteractive() {
 
       const created = await createOrder();
       clearCart();
+      try {
+        window.sessionStorage.removeItem(CHECKOUT_DRAFT_KEY);
+      } catch {}
 
       const whatsappNumber = WHATSAPP_NUMBER;
       const message = checkoutMessages.whatsapp.template(created.orderNumber);

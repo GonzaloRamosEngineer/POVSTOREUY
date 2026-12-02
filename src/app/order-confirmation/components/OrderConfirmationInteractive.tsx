@@ -253,6 +253,10 @@ const OrderConfirmationInteractive: React.FC = () => {
     if (!order || !ui) return;
     if (ui.paymentStatus !== 'completed') return;
 
+    try {
+      window.sessionStorage.removeItem('povstore_checkout_draft');
+    } catch {}
+
     const dedupeKey = `fb_purchase_${order.id}`;
     try {
       if (localStorage.getItem(dedupeKey)) return;

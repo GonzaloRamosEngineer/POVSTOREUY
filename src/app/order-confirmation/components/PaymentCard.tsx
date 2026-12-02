@@ -92,7 +92,7 @@ export default function PaymentCard({
             )}
           </button>
           <Link
-            href="/checkout-payment"
+            href="/checkout-payment?step=2"
             className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-background hover:bg-muted px-4 py-2.5 text-xs font-semibold text-foreground transition-colors"
           >
             Elegir otro medio de pago (tarjeta o transferencia)
