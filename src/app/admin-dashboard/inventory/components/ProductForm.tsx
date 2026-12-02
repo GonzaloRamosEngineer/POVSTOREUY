@@ -8,6 +8,7 @@ import { getSupabaseBrowserClient } from '@/lib/supabaseClient';
 import { adminFetch, AdminFetchError } from '@/lib/api/adminFetch';
 import { toast } from 'react-hot-toast';
 import { computePackEffectiveStock, buildProductsLookup } from '@/lib/packs/computePackStock';
+import { parseVideoSource } from '@/lib/hero/heroConfig';
 
 type Mode = 'create' | 'edit';
 type SimpleProduct = { id: string; name: string; stock_count?: number | null; is_active?: boolean };
@@ -53,6 +54,7 @@ cash_price: number | null; // NUEVO: Precio Transferencia del KIT
 card_price: number | null; // NUEVO: Precio Tarjeta del KIT
 includes: string[];
 images: string[];
+video_url?: string | null;
 show_on_home?: boolean;
 featured_in_menu?: boolean;
 stock?: number;
@@ -150,6 +152,7 @@ return {
     card_price: rawPack?.card_price != null ? Number(rawPack.card_price) : null,
     includes: Array.isArray(rawPack?.includes) ? rawPack.includes.map((x: any) => String(x)) : [],
     images: Array.isArray(rawPack?.images) ? rawPack.images.map((x: any) => String(x)).filter(Boolean) : [],
+    video_url: typeof rawPack?.video_url === 'string' && rawPack.video_url.trim() ? rawPack.video_url.trim() : null,
     show_on_home: Boolean(rawPack?.show_on_home),
     featured_in_menu: Boolean(rawPack?.featured_in_menu),
     // stock de packs es derivado (ver src/lib/packs/computePackStock.ts). Se mantiene en el shape
@@ -189,6 +192,7 @@ return {
     card_price: pack.card_price != null ? Number(pack.card_price) : null,
     includes: Array.isArray(pack.includes) ? pack.includes.map((x) => String(x).trim()).filter(Boolean) : [],
     images: Array.isArray(pack.images) ? pack.images.map((x) => String(x).trim()).filter(Boolean) : [],
+    video_url: typeof pack.video_url === 'string' && pack.video_url.trim() ? pack.video_url.trim() : null,
     show_on_home: Boolean(pack.show_on_home),
     featured_in_menu: Boolean(pack.featured_in_menu),
     // pack.stock NO se persiste: el stock del kit es derivado de los componentes.
@@ -607,6 +611,111 @@ function stringifyFeatures(arr: string[]) {
 return (arr || []).join('\n');
 }
 
+function VideoSourceField({
+  label,
+  helperText,
+  value,
+  onChange,
+  onUploadFile,
+}: {
+  label: string;
+  helperText?: string;
+  value: string;
+  onChange: (nextUrl: string) => void;
+  onUploadFile: (file: File) => Promise<string>;
+}) {
+  const [uploading, setUploading] = useState(false);
+  const parsed = parseVideoSource(value);
+
+  const badgeLabel =
+    parsed.kind === 'instagram'
+      ? 'Instagram Reel'
+      : parsed.kind === 'youtube'
+      ? 'YouTube'
+      : parsed.kind === 'video'
+      ? 'Video MP4/WebM'
+      : null;
+
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('video/')) {
+      toast.error('Subí un archivo de video MP4 o WebM.');
+      return;
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      toast.error('El video supera los 20 MB. Comprimilo o pegá un link de YouTube / Instagram Reel.');
+      return;
+    }
+    setUploading(true);
+    try {
+      const url = await onUploadFile(file);
+      onChange(url);
+      toast.success('Video subido correctamente.');
+    } catch (err: any) {
+      toast.error(err?.message || 'No se pudo subir el video.');
+    } finally {
+      setUploading(false);
+      e.target.value = '';
+    }
+  };
+
+  return (
+    <div className="rounded-xl bg-gray-50 border border-gray-200 p-3.5 space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <label className="block text-[11px] font-black uppercase text-gray-700">
+            {label}
+          </label>
+          {helperText && (
+            <p className="text-[11px] text-gray-500 mt-0.5">{helperText}</p>
+          )}
+        </div>
+        {badgeLabel && (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+            ✓ {badgeLabel}
+          </span>
+        )}
+      </div>
+
+      <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+        <label
+          className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-gray-300 hover:border-gray-400 text-xs font-bold text-gray-800 cursor-pointer flex-shrink-0 ${
+            uploading ? 'opacity-60 pointer-events-none' : ''
+          }`}
+        >
+          <span>{uploading ? 'Subiendo...' : 'Subir MP4/WebM'}</span>
+          <input
+            type="file"
+            accept="video/mp4,video/webm"
+            className="hidden"
+            disabled={uploading}
+            onChange={handleFile}
+          />
+        </label>
+
+        <input
+          type="text"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="O pegá un link: Instagram Reel, YouTube Shorts o URL MP4"
+          className="flex-1 min-w-[180px] px-3 py-2 text-xs bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500/20"
+        />
+
+        {value.trim() && (
+          <button
+            type="button"
+            onClick={() => onChange('')}
+            className="px-2.5 py-2 rounded-lg border border-red-200 bg-white text-red-600 hover:bg-red-50 text-xs font-bold flex-shrink-0"
+          >
+            Quitar
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function ProductForm({ mode, productId }: { mode: Mode; productId?: string }) {
 const router = useRouter();
 const supabase = useMemo(() => getSupabaseBrowserClient(), []);
@@ -808,6 +917,17 @@ const updatePack = (idx: number, field: keyof ProductPack, val: any) => {
     setForm((s) => {
     const newPacks = [...s.packs];
     newPacks[idx] = { ...newPacks[idx], [field]: val };
+    return { ...s, packs: newPacks };
+    });
+};
+
+const movePack = (idx: number, direction: -1 | 1) => {
+    setForm((s) => {
+    const target = idx + direction;
+    if (target < 0 || target >= s.packs.length) return s;
+    const newPacks = [...s.packs];
+    const [moved] = newPacks.splice(idx, 1);
+    newPacks.splice(target, 0, moved);
     return { ...s, packs: newPacks };
     });
 };
@@ -1024,6 +1144,7 @@ const onSubmit = async () => {
             .from('products')
             .update({
             packs: serializedPacks,
+            video_url: form.video_url && form.video_url.trim() ? form.video_url.trim() : null,
             is_outlet: form.is_outlet,
             is_accessory: form.is_accessory,
             shipping_info: form.shipping_info,
@@ -1176,6 +1297,16 @@ return (
             </div>
             </div>
         </div>
+
+        <div className="mt-4">
+          <VideoSourceField
+            label="🎬 Video general del producto (opcional)"
+            helperText="Se muestra en la galería del producto (útil para productos sin kits o demo general de la cámara)."
+            value={form.video_url || ''}
+            onChange={(url) => setForm((s) => ({ ...s, video_url: url || null }))}
+            onUploadFile={uploadToSupabase}
+          />
+        </div>
         </FormAccordion>
 
         {/* 2. INFORMACIÓN GENERAL */}
@@ -1300,15 +1431,44 @@ return (
                 key={pack.id || idx}
                 className="p-5 bg-white border-2 border-gray-100 hover:border-blue-100 transition-colors rounded-xl relative shadow-sm space-y-4"
             >
-                <button
-                onClick={() => removePack(idx)}
-                className="absolute top-3 right-3 p-1.5 text-gray-300 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
-                type="button"
-                >
-                <Icon name="TrashIcon" size={18} />
-                </button>
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-gray-100">
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-md bg-neutral-900 text-white text-[11px] font-black">
+                      #{idx + 1}
+                    </span>
+                    <div className="inline-flex items-center rounded-lg border border-gray-200 bg-gray-50 overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() => movePack(idx, -1)}
+                        disabled={idx === 0}
+                        title="Subir posición"
+                        className="px-2.5 py-1 text-[11px] font-bold text-gray-700 hover:bg-gray-200/70 disabled:opacity-30 transition-colors"
+                      >
+                        ↑ Subir
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => movePack(idx, 1)}
+                        disabled={idx === (form.packs?.length || 0) - 1}
+                        title="Bajar posición"
+                        className="px-2.5 py-1 text-[11px] font-bold text-gray-700 hover:bg-gray-200/70 disabled:opacity-30 border-l border-gray-200 transition-colors"
+                      >
+                        ↓ Bajar
+                      </button>
+                    </div>
+                  </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mt-2">
+                  <button
+                    onClick={() => removePack(idx)}
+                    className="p-1.5 text-gray-300 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
+                    type="button"
+                    title="Eliminar pack"
+                  >
+                    <Icon name="TrashIcon" size={18} />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <div className="md:col-span-4">
                     <label className="text-[10px] font-bold uppercase text-gray-500">Nombre del Pack</label>
                     <input
@@ -1473,6 +1633,14 @@ return (
                     onUpload={uploadToSupabase}
                 />
                 </div>
+
+                <VideoSourceField
+                  label={`🎬 Video de ${pack.name || `Pack #${idx + 1}`} (opcional)`}
+                  helperText="Al elegir este kit en la tienda, aparece su video directo en la galería."
+                  value={pack.video_url || ''}
+                  onChange={(url) => updatePack(idx, 'video_url', url || null)}
+                  onUploadFile={uploadToSupabase}
+                />
 
                 <div className="space-y-2 border border-indigo-100 rounded-lg bg-indigo-50/40 p-3">
                 <div className="flex items-center justify-between">

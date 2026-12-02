@@ -10,8 +10,9 @@ import WatchHowItRecordsSection from './WatchHowItRecordsSection';
 import HomeReviewsSection from './HomeReviewsSection';
 import { DEFAULT_HERO_CONFIG, HeroConfig } from '@/lib/hero/heroConfig';
 import type { HomeReviewsSummary } from '@/lib/reviews/getHomeReviews';
-import { Star } from 'lucide-react';
+import { Landmark, Star } from 'lucide-react';
 import Icon from '@/components/ui/AppIcon';
+import { resolvePriceTiers } from '@/lib/pricing/priceTiers';
 import { getSupabaseBrowserClient } from '@/lib/supabaseClient';
 import { computePackEffectiveStock, buildProductsLookup } from '@/lib/packs/computePackStock';
 
@@ -379,11 +380,14 @@ const HomepageInteractive = ({
         {/* 3. BANNER COMPACTO "¿SOLO QUERÉS LA CÁMARA?" (Outlet / Cámara sola) */}
         {outletProducts.length > 0 &&
           outletProducts.map((outletProduct) => {
-            const hasDiscount =
-              outletProduct.originalPrice && outletProduct.originalPrice > outletProduct.price;
-            const savings = hasDiscount
-              ? Math.round(outletProduct.originalPrice! - outletProduct.price)
-              : 0;
+            const outletTiers = resolvePriceTiers({
+              price: outletProduct.price,
+              cashPrice: outletProduct.cashPrice,
+              cardPrice: outletProduct.cardPrice,
+              originalPrice: outletProduct.originalPrice,
+            });
+            const hasDiscount = outletTiers.listPrice !== null;
+            const savings = outletTiers.savingsAmount;
             const cleanDesc =
               outletProduct.slug.toLowerCase().includes('c100')
                 ? 'Magnética y ultraliviana para empezar a grabar manos libres.'
@@ -442,11 +446,11 @@ const HomepageInteractive = ({
                       )}
                       <div className="flex flex-wrap items-center gap-2 md:justify-end lg:justify-start">
                         <span className="text-2xl font-mono font-black text-white tracking-tight leading-none">
-                          $U {outletProduct.price.toLocaleString('es-UY')}
+                          $U {outletTiers.mainPrice.toLocaleString('es-UY')}
                         </span>
-                        {hasDiscount && (
+                        {outletTiers.listPrice !== null && (
                           <span className="text-xs font-mono text-neutral-400 line-through">
-                            $U {outletProduct.originalPrice!.toLocaleString('es-UY')}
+                            $U {outletTiers.listPrice.toLocaleString('es-UY')}
                           </span>
                         )}
                         {savings > 0 && (
@@ -455,6 +459,17 @@ const HomepageInteractive = ({
                           </span>
                         )}
                       </div>
+                      {outletTiers.transferPrice !== null && (
+                        <p className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-emerald-300 md:justify-end lg:justify-start">
+                          <Landmark className="w-3.5 h-3.5 flex-shrink-0" aria-hidden="true" />
+                          <span>
+                            <span className="font-mono">
+                              $U {outletTiers.transferPrice.toLocaleString('es-UY')}
+                            </span>{' '}
+                            por transferencia
+                          </span>
+                        </p>
+                      )}
                     </div>
 
                     <Link

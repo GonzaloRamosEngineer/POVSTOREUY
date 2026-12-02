@@ -63,7 +63,7 @@ export default async function RootLayout({
       <body
         suppressHydrationWarning
         data-campaign={activeCampaignId}
-        className="bg-[#F9F9F9] text-gray-900 min-h-screen flex flex-col font-sans"
+        className="bg-[#F9F9F9] text-gray-900 min-h-screen flex flex-col font-sans overflow-x-clip"
       >
         <CampaignProvider campaign={heroConfig.campaign}>
           <MetaPixel />

@@ -12,6 +12,7 @@ import {
   Minus,
   Plus,
   ShieldCheck,
+  ShoppingCart,
   Star,
   Truck,
 } from 'lucide-react';
@@ -57,6 +58,7 @@ interface ProductPack {
   card_price?: number | null;
   includes: string[];
   images?: string[];
+  video_url?: string | null;
   components?: ProductPackComponent[];
   badge?: PackBadge;
 }
@@ -72,6 +74,7 @@ interface ProductData {
   cash_price?: number | null;
   card_price?: number | null;
   image_url: string;
+  video_url?: string | null;
   stock_count: number;
   features: string[] | string;
   is_active: boolean;
@@ -123,6 +126,38 @@ export default function ProductDetailsInteractive({
   );
 
   const topRef = useRef<HTMLDivElement>(null);
+  const ctaRef = useRef<HTMLDivElement>(null);
+  const [ctaOutOfView, setCtaOutOfView] = useState(false);
+  const [footerVisible, setFooterVisible] = useState(false);
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return;
+    const observers: IntersectionObserver[] = [];
+
+    const ctaEl = ctaRef.current;
+    if (ctaEl) {
+      const ctaObs = new IntersectionObserver(
+        ([entry]) => setCtaOutOfView(!entry.isIntersecting),
+        { threshold: 0.1 }
+      );
+      ctaObs.observe(ctaEl);
+      observers.push(ctaObs);
+    }
+
+    const footerEl = document.querySelector('footer');
+    if (footerEl) {
+      const footerObs = new IntersectionObserver(
+        ([entry]) => setFooterVisible(entry.isIntersecting),
+        { threshold: 0.05 }
+      );
+      footerObs.observe(footerEl);
+      observers.push(footerObs);
+    }
+
+    return () => observers.forEach((obs) => obs.disconnect());
+  }, []);
+
+  const showStickyBar = ctaOutOfView && !footerVisible;
 
   useEffect(() => {
     async function fetchPacks() {
@@ -226,17 +261,56 @@ export default function ProductDetailsInteractive({
   }, [selectedPack, product.stock_count, componentsLookup]);
 
   const dynamicGallery = useMemo(() => {
-    if (selectedPack && selectedPack.images && selectedPack.images.length > 0) {
-      const packImages: GalleryImage[] = selectedPack.images.map((url, i) => ({
+    const productVideoSlide: GalleryImage[] =
+      product.video_url && product.video_url.trim()
+        ? [
+            {
+              id: `product-video-${product.id}`,
+              url: product.video_url.trim(),
+              alt: `Video de ${product.name}`,
+              type: 'video',
+            },
+          ]
+        : [];
+
+    if (selectedPack) {
+      const packImages: GalleryImage[] = (selectedPack.images || []).map((url, i) => ({
         id: `pack-${selectedPack.id}-${i}`,
         url,
         alt: `${product.name} - ${selectedPack.name}`,
         type: 'image' as const,
       }));
-      return [...packImages, ...galleryInitial];
+      const packVideoSlide: GalleryImage[] =
+        selectedPack.video_url && selectedPack.video_url.trim()
+          ? [
+              {
+                id: `pack-video-${selectedPack.id}`,
+                url: selectedPack.video_url.trim(),
+                alt: `Video de ${selectedPack.name}`,
+                type: 'video',
+              },
+            ]
+          : [];
+
+      // Ponemos primero la portada del kit, enseguida su video (si tiene) y luego el resto
+      if (packImages.length > 0 || packVideoSlide.length > 0) {
+        const [firstPackImg, ...restPackImgs] = packImages;
+        return [
+          ...(firstPackImg ? [firstPackImg] : []),
+          ...packVideoSlide,
+          ...restPackImgs,
+          ...galleryInitial,
+          ...(packVideoSlide.length === 0 ? productVideoSlide : []),
+        ];
+      }
     }
-    return galleryInitial;
-  }, [selectedPack, galleryInitial, product.name]);
+
+    if (productVideoSlide.length > 0 && galleryInitial.length > 0) {
+      const [firstImg, ...restImgs] = galleryInitial;
+      return [firstImg, ...productVideoSlide, ...restImgs];
+    }
+    return [...galleryInitial, ...productVideoSlide];
+  }, [selectedPack, galleryInitial, product.id, product.name, product.video_url]);
 
   const currentDisplayPrice = selectedPack ? selectedPack.price : Number(product.price);
   const currentOriginalPrice = selectedPack
@@ -259,7 +333,8 @@ export default function ProductDetailsInteractive({
   // Si el producto tiene packs, no repetimos el tagline largo del pack debajo del H1
   // (ya se muestra la lista limpia en "Qué incluye este kit").
   const currentTagline = dbPacks.length > 0 ? product.resumen || '' : product.resumen || '';
-  const currentImage = dynamicGallery[0]?.url || product.image_url;
+  const currentImage =
+    dynamicGallery.find((g) => g.type === 'image')?.url || product.image_url;
   const currentRating = product.rating || 5;
   const currentReviewCount = product.review_count || 0;
 
@@ -332,11 +407,79 @@ export default function ProductDetailsInteractive({
   const backLabel = product.is_accessory ? 'Volver a accesorios' : 'Volver a la tienda';
   const categoryLabel = product.is_accessory ? 'Accesorios' : 'Cámaras y Kits';
 
+  const scrollToKitSelector = () => {
+    const el = document.getElementById('kit-selector');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  };
+
+  const renderHeaderBlock = () => (
+    <div className="space-y-1.5">
+      {currentReviewCount > 0 && (
+        <button
+          type="button"
+          onClick={handleJumpToReviews}
+          className="inline-flex items-center gap-1.5 text-xs sm:text-sm text-neutral-600 hover:text-neutral-900 transition-colors"
+        >
+          <span className="inline-flex items-center gap-0.5 text-amber-400">
+            {[1, 2, 3, 4, 5].map((star) => (
+              <Star
+                key={star}
+                className={`w-3.5 h-3.5 ${
+                  star <= Math.round(currentRating)
+                    ? 'fill-amber-400 text-amber-400'
+                    : 'text-neutral-300'
+                }`}
+              />
+            ))}
+          </span>
+          <span className="font-extrabold text-neutral-900">
+            {currentRating.toFixed(1).replace('.', ',')}
+          </span>
+          <span className="text-neutral-400">·</span>
+          <span className="underline underline-offset-2 text-neutral-500 hover:text-neutral-900">
+            {currentReviewCount}{' '}
+            {currentReviewCount === 1 ? 'opinión' : 'opiniones'}
+          </span>
+        </button>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl sm:text-3xl font-heading font-black text-neutral-900 tracking-tight leading-tight">
+          {dbPacks.length > 0 ? product.name : currentName}
+        </h1>
+
+        {currentStock > 5 ? (
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80">
+            <CheckCircle2 className="w-3 h-3" />
+            En stock
+          </span>
+        ) : currentStock > 0 ? (
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-50 text-red-700 ring-1 ring-red-200/80">
+            <Icon name="ExclamationTriangleIcon" size={12} variant="solid" />
+            Últimas {currentStock}
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-neutral-100 text-neutral-600 ring-1 ring-neutral-200">
+            Sin stock
+          </span>
+        )}
+      </div>
+
+      {currentTagline && (
+        <p className="text-xs sm:text-sm text-neutral-500 leading-snug">
+          {currentTagline}
+        </p>
+      )}
+    </div>
+  );
+
   return (
     <>
       <div ref={topRef} className="max-w-6xl mx-auto px-4 pt-4 sm:pt-6 pb-8 sm:pb-12">
         {/* BREADCRUMB COMPACTO */}
-        <div className="mb-4 sm:mb-6 space-y-1">
+        <div className="mb-3 sm:mb-5 space-y-1">
           <Link
             href={backHref}
             className="inline-flex items-center gap-1.5 text-xs font-bold text-neutral-500 hover:text-neutral-900 transition-colors"
@@ -360,8 +503,11 @@ export default function ProductDetailsInteractive({
           </nav>
         </div>
 
-        {/* GRID PRINCIPAL: GALERÍA PRIMERO EN MOBILE, 2 COLUMNAS EN DESKTOP */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-start">
+        {/* ENCABEZADO COMPACTO ARRIBA DE LA FOTO SOLO EN MOBILE (2 líneas, sin empujar la foto) */}
+        <div className="lg:hidden mb-3.5">{renderHeaderBlock()}</div>
+
+        {/* GRID PRINCIPAL: GALERÍA IZQUIERDA + BUY BOX DERECHA */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-10 items-start">
           {/* COLUMNA IZQUIERDA: GALERÍA 1:1 LIMPIA */}
           <div className="lg:col-span-6 w-full lg:sticky lg:top-28">
             <ProductGallery
@@ -373,93 +519,13 @@ export default function ProductDetailsInteractive({
           </div>
 
           {/* COLUMNA DERECHA: BUY BOX COMPACTA Y CLARA */}
-          <div className="lg:col-span-6 bg-white rounded-2xl border border-neutral-200/80 shadow-[0_2px_14px_rgba(0,0,0,0.04)] p-5 sm:p-6 space-y-5">
-            {/* Eyebrow + Rating */}
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span
-                  className={`text-[11px] font-extrabold uppercase tracking-[0.14em] ${campaignPreset.accentTextClass}`}
-                >
-                  POV Store Uruguay
-                </span>
+          <div className="lg:col-span-6 bg-white rounded-2xl border border-neutral-200/80 shadow-[0_2px_14px_rgba(0,0,0,0.04)] p-4 sm:p-6 space-y-5">
+            {/* Encabezado desktop */}
+            <div className="hidden lg:block">{renderHeaderBlock()}</div>
 
-                {currentReviewCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleJumpToReviews}
-                    className="inline-flex items-center gap-1.5 text-xs text-neutral-600 hover:text-neutral-900 transition-colors"
-                  >
-                    <span className="inline-flex items-center gap-0.5 text-amber-400">
-                      {[1, 2, 3, 4, 5].map((star) => (
-                        <Star
-                          key={star}
-                          className={`w-3.5 h-3.5 ${
-                            star <= Math.round(currentRating)
-                              ? 'fill-amber-400 text-amber-400'
-                              : 'text-neutral-300'
-                          }`}
-                        />
-                      ))}
-                    </span>
-                    <span className="font-bold text-neutral-900">
-                      {currentRating.toFixed(1).replace('.', ',')}
-                    </span>
-                    <span className="text-neutral-400">({currentReviewCount})</span>
-                  </button>
-                )}
-              </div>
-
-              <h1 className="text-2xl sm:text-3xl font-heading font-black text-neutral-900 tracking-tight leading-tight">
-                {currentName}
-              </h1>
-
-              {currentTagline && (
-                <p className="text-xs sm:text-sm text-neutral-500 leading-relaxed">
-                  {currentTagline}
-                </p>
-              )}
-
-              {/* Pill de stock limpio (sin animate-pulse) */}
-              <div className="pt-0.5">
-                {currentStock > 5 ? (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    En stock · {currentStock} disponibles
-                  </span>
-                ) : currentStock > 0 ? (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-red-50 text-red-700 ring-1 ring-red-200/80">
-                    <Icon name="ExclamationTriangleIcon" size={13} variant="solid" />
-                    Últimas {currentStock} {currentStock === 1 ? 'unidad' : 'unidades'}
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-neutral-100 text-neutral-600 ring-1 ring-neutral-200">
-                    Sin stock por el momento
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* CAJA DE PRECIO ÚNICA Y CLARA */}
-            <div className="rounded-2xl bg-neutral-50/90 border border-neutral-200/80 p-4 space-y-2">
-              <PriceBreakdown
-                tiers={currentTiers}
-                variant="detail"
-                showInstallments={currentTiers.transferPrice !== null}
-              />
-
-              {/* Promesa del 5% de primera compra: se deja tal cual (decisión del dueño). */}
-              {currentTiers.transferPrice === null && (
-                <p className="text-xs text-neutral-500">
-                  Hasta <strong className="text-neutral-700">12 cuotas sin interés</strong> con
-                  Mercado Pago · <strong className="text-emerald-700">5% OFF</strong> por
-                  transferencia en tu primera compra
-                </p>
-              )}
-            </div>
-
-            {/* SELECTOR DE KITS (solo si el producto tiene packs) */}
+            {/* SELECTOR DE KITS EN GRILLA 2×2 (solo si el producto tiene packs) */}
             {dbPacks.length > 0 && (
-              <div className="space-y-3">
+              <div id="kit-selector" className="space-y-4 scroll-mt-28">
                 <div className="flex items-center gap-2">
                   <span className={`w-1 h-4 rounded-full ${campaignPreset.accentBgClass}`} />
                   <h2 className="text-xs font-extrabold uppercase tracking-[0.14em] text-neutral-900">
@@ -467,7 +533,7 @@ export default function ProductDetailsInteractive({
                   </h2>
                 </div>
 
-                <div className="space-y-2.5">
+                <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
                   {dbPacks.map((pack) => {
                     const isSelected = selectedPack?.id === pack.id;
                     const packTiers = resolvePriceTiers({
@@ -476,96 +542,139 @@ export default function ProductDetailsInteractive({
                       cardPrice: pack.card_price,
                       originalPrice: pack.original_price,
                     });
+                    const shortKitName = pack.name.replace(/^Kit\s+/i, '');
 
                     return (
-                      <div
+                      <button
                         key={pack.id}
-                        className={`rounded-2xl border transition-all duration-200 ${
+                        type="button"
+                        onClick={() => handlePackSelect(pack)}
+                        className={`rounded-2xl border p-3 sm:p-3.5 text-left transition-all duration-200 flex flex-col justify-between gap-2.5 ${
                           isSelected
                             ? `bg-white shadow-sm ${campaignPreset.accentSelectedCardClass}`
-                            : 'border-neutral-200 bg-neutral-50/60 hover:border-neutral-300'
+                            : 'border-neutral-200 bg-neutral-50/50 hover:border-neutral-300 hover:bg-white'
                         }`}
                       >
-                        <button
-                          type="button"
-                          onClick={() => handlePackSelect(pack)}
-                          className="w-full p-3.5 sm:p-4 text-left"
-                        >
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="flex items-start gap-2.5 min-w-0">
-                              <span
-                                className="mt-0.5 w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0"
-                                style={{
-                                  borderColor: isSelected ? campaignPreset.accentHex : '#D4D4D4',
-                                }}
-                              >
-                                {isSelected && (
-                                  <span
-                                    className="w-2 h-2 rounded-full"
-                                    style={{ backgroundColor: campaignPreset.accentHex }}
-                                  />
-                                )}
-                              </span>
-                              <div className="min-w-0">
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  <span className="text-sm sm:text-[15px] font-extrabold text-neutral-900 leading-snug">
-                                    {pack.name}
-                                  </span>
-                                  {pack.badge?.text && (
-                                    <span
-                                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wide ${getBadgeClasses(
-                                        pack.badge.variant
-                                      )}`}
-                                    >
-                                      {pack.badge.text}
-                                    </span>
-                                  )}
-                                </div>
-                                {!isSelected && pack.tagline && (
-                                  <p className="text-[11px] text-neutral-500 mt-1 leading-snug">
-                                    {pack.tagline}
-                                  </p>
-                                )}
-                              </div>
-                            </div>
-
-                            <PriceBreakdown tiers={packTiers} variant="row" />
+                        <div className="space-y-1">
+                          <div className="flex items-start justify-between gap-1.5">
+                            <span className="text-xs sm:text-sm font-extrabold text-neutral-900 leading-tight">
+                              {shortKitName}
+                            </span>
+                            <span
+                              className="mt-0.5 w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0"
+                              style={{
+                                borderColor: isSelected ? campaignPreset.accentHex : '#D4D4D4',
+                              }}
+                            >
+                              {isSelected && (
+                                <span
+                                  className="w-2 h-2 rounded-full"
+                                  style={{ backgroundColor: campaignPreset.accentHex }}
+                                />
+                              )}
+                            </span>
                           </div>
-                        </button>
 
-                        {isSelected && pack.includes && pack.includes.length > 0 && (
-                          <div className="px-4 pb-3.5 pt-2.5 border-t border-neutral-100">
-                            <p className="text-[10px] font-extrabold uppercase tracking-widest text-neutral-400 mb-2">
-                              Qué incluye este kit
+                          {pack.badge?.text && (
+                            <span
+                              className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wide ${getBadgeClasses(
+                                pack.badge.variant
+                              )}`}
+                            >
+                              {pack.badge.text}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="pt-1 space-y-0.5">
+                          <p className="text-sm sm:text-base font-mono font-black text-neutral-900 leading-none">
+                            $U {packTiers.mainPrice.toLocaleString('es-UY')}{' '}
+                            <span className="text-[10px] font-sans font-medium text-neutral-400">
+                              tarjeta
+                            </span>
+                          </p>
+                          {packTiers.transferPrice !== null && (
+                            <p className="text-[11px] font-semibold text-emerald-700 leading-tight">
+                              <span className="font-mono">
+                                $U {packTiers.transferPrice.toLocaleString('es-UY')}
+                              </span>{' '}
+                              transf.
                             </p>
-                            <ul className="space-y-1.5">
-                              {pack.includes.map((itemId, idx) => {
-                                const itemData = addonsDictionary.find((a) => a.id === itemId);
-                                const rawLabel = itemData ? itemData.name : itemId;
-                                // Evita doble tilde ("✓ ✅ ...") cuando el texto cargado en DB ya trae check
-                                const label = String(rawLabel).replace(/^\s*[✅✔✓]\s*/u, '');
-                                return (
-                                  <li
-                                    key={`${itemId}-${idx}`}
-                                    className="flex items-start gap-2 text-xs text-neutral-700"
-                                  >
-                                    <Check className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0 mt-0.5" />
-                                    <span className="font-medium leading-snug">{label}</span>
-                                  </li>
-                                );
-                              })}
-                            </ul>
-                          </div>
-                        )}
-                      </div>
+                          )}
+                        </div>
+                      </button>
                     );
                   })}
                 </div>
+
+                {/* BLOQUE "TU KIT X INCLUYE" EN 2 COLUMNAS (fuera de las cards para que no salten) */}
+                {selectedPack && selectedPack.includes && selectedPack.includes.length > 0 && (
+                  <div className="pt-3 border-t border-neutral-100">
+                    <div className="flex items-center justify-between gap-2 mb-2.5">
+                      <h3 className="text-xs sm:text-sm font-extrabold text-neutral-900">
+                        Tu {selectedPack.name} incluye
+                      </h3>
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                        <Check className="w-3 h-3" />
+                        Todo incluido
+                      </span>
+                    </div>
+                    <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2">
+                      {selectedPack.includes.map((itemId, idx) => {
+                        const itemData = addonsDictionary.find((a) => a.id === itemId);
+                        const rawLabel = String(itemData ? itemData.name : itemId);
+                        const isGift = /regalo/i.test(rawLabel);
+                        const cleanedLabel = rawLabel
+                          .replace(/^\s*[✅✔✓]\s*/u, '')
+                          .replace(/\s*\(¡?de regalo!?[^)]*\)/gi, '')
+                          .trim();
+
+                        return (
+                          <li
+                            key={`${itemId}-${idx}`}
+                            className="flex items-start gap-2 text-xs text-neutral-700"
+                          >
+                            <Check className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0 mt-0.5" />
+                            <span className="font-medium leading-snug">
+                              {cleanedLabel}
+                              {isGift && (
+                                <span className="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80 align-middle">
+                                  De regalo
+                                </span>
+                              )}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                )}
               </div>
             )}
 
-            {/* STEPPER + CTA PRINCIPAL EN LÍNEA (estilo Home / TuRación) */}
-            <div className="flex items-center gap-2.5 pt-1">
+            {/* CAJA DE PRECIO ÚNICA Y CLARA */}
+            <div className="rounded-2xl bg-neutral-50/90 border border-neutral-200/80 p-4 sm:p-5 space-y-3">
+              {selectedPack && (
+                <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-400 -mb-1">
+                  Precio del {selectedPack.name}
+                </p>
+              )}
+              <PriceBreakdown
+                tiers={currentTiers}
+                variant="detail"
+                showInstallments={true}
+              />
+
+              {/* Promesa del 5% de primera compra cuando el producto no tiene precio diferencial por transferencia */}
+              {currentTiers.transferPrice === null && (
+                <p className="pt-3 border-t border-neutral-200/80 text-xs sm:text-[13px] font-semibold text-emerald-700">
+                  5% OFF por transferencia en tu primera compra
+                </p>
+              )}
+            </div>
+
+            {/* STEPPER + CTA PRINCIPAL EN LÍNEA */}
+            <div ref={ctaRef} className="flex items-center gap-2.5 pt-1">
               {currentStock > 0 && (
                 <div className="inline-flex items-center rounded-full border border-neutral-200 bg-neutral-50 h-12 px-1 flex-shrink-0">
                   <button
@@ -644,6 +753,114 @@ export default function ProductDetailsInteractive({
           </div>
         </div>
       </div>
+
+      {/* BARRA INFERIOR FIJA INTELIGENTE (aparece cuando el CTA principal sale de pantalla) */}
+      {showStickyBar && currentStock > 0 && (
+        <div className="fixed inset-x-0 bottom-0 z-[85] bg-white/95 backdrop-blur-md border-t border-neutral-200 shadow-[0_-6px_24px_rgba(0,0,0,0.08)]">
+          {/* Mobile: 2 filas prolijas para que el nombre del kit nunca se corte */}
+          <div className="sm:hidden px-4 py-2.5 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-extrabold text-neutral-900 truncate">
+                {selectedPack ? `${product.name} · ${selectedPack.name}` : product.name}
+              </p>
+              {dbPacks.length > 1 && (
+                <button
+                  type="button"
+                  onClick={scrollToKitSelector}
+                  className="text-[11px] font-semibold text-neutral-500 hover:text-neutral-900 underline underline-offset-2 flex-shrink-0"
+                >
+                  Cambiar kit
+                </button>
+              )}
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-base font-mono font-black text-neutral-900 leading-none">
+                  $U {currentTiers.mainPrice.toLocaleString('es-UY')}
+                </p>
+                {currentTiers.transferPrice !== null && (
+                  <p className="text-[11px] font-semibold text-emerald-700 leading-tight mt-0.5">
+                    $U {currentTiers.transferPrice.toLocaleString('es-UY')} por transf.
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={handleAddToCart}
+                disabled={isAdding}
+                className={`inline-flex items-center justify-center gap-1.5 px-5 h-10 rounded-xl font-extrabold uppercase tracking-wider text-xs shadow-md active:scale-[0.98] transition-all whitespace-nowrap ${campaignPreset.ctaClass}`}
+              >
+                <ShoppingCart className="w-3.5 h-3.5" />
+                <span>
+                  {isAdding
+                    ? 'Agregado ✓'
+                    : selectedPack
+                    ? 'Comprar mi kit'
+                    : 'Agregar'}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {/* Desktop / Tablet: 1 fila limpia con miniatura */}
+          <div className="hidden sm:flex max-w-6xl mx-auto px-4 py-3 items-center justify-between gap-4">
+            <div className="flex items-center gap-3 min-w-0">
+              {currentImage && (
+                <div className="w-11 h-11 rounded-lg bg-neutral-100 border border-neutral-200 overflow-hidden flex-shrink-0 p-0.5">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={currentImage}
+                    alt={currentName}
+                    className="w-full h-full object-contain"
+                  />
+                </div>
+              )}
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <p className="text-sm font-extrabold text-neutral-900 truncate">
+                    {selectedPack ? `${product.name} · ${selectedPack.name}` : product.name}
+                  </p>
+                  {dbPacks.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={scrollToKitSelector}
+                      className="text-[11px] font-semibold text-neutral-500 hover:text-neutral-900 underline underline-offset-2 flex-shrink-0"
+                    >
+                      Cambiar kit
+                    </button>
+                  )}
+                </div>
+                <div className="flex items-baseline gap-2.5 mt-0.5">
+                  <span className="text-base font-mono font-black text-neutral-900 leading-none">
+                    $U {currentTiers.mainPrice.toLocaleString('es-UY')}
+                  </span>
+                  {currentTiers.transferPrice !== null && (
+                    <span className="text-xs font-semibold text-emerald-700 leading-none">
+                      $U {currentTiers.transferPrice.toLocaleString('es-UY')} por transferencia
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleAddToCart}
+              disabled={isAdding}
+              className={`inline-flex items-center justify-center gap-2 px-6 h-11 rounded-xl font-extrabold uppercase tracking-wider text-xs shadow-md active:scale-[0.98] transition-all whitespace-nowrap flex-shrink-0 ${campaignPreset.ctaClass}`}
+            >
+              <ShoppingCart className="w-4 h-4" />
+              <span>
+                {isAdding
+                  ? 'Agregado ✓'
+                  : selectedPack
+                  ? 'Comprar mi kit'
+                  : 'Agregar al carrito'}
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
     </>
   );
 }

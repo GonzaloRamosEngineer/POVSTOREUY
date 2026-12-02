@@ -8,8 +8,11 @@ export const priceMessages = {
   listPrice: 'Precio de lista',
   mercadoPagoLabel: 'con Mercado Pago',
   transferShort: 'por transferencia',
-  transferLong: 'Transferencia bancaria',
+  transferLong: 'Transferencia',
   installments: 'Hasta 12 cuotas sin interés con Mercado Pago',
+  installmentsPrefix: 'Hasta 12 cuotas de',
+  installmentsSub: 'sin interés con Mercado Pago',
   savings: (amount: string) => `Ahorrás $U ${amount}`,
   transferSavings: (amount: string) => `ahorrás $U ${amount}`,
+  transferSavingsExtra: (amount: string) => `Ahorrás $U ${amount} extra`,
 } as const;

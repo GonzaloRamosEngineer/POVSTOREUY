@@ -113,18 +113,50 @@ const HeroSection = ({
   const [paused, setPaused] = useState(false);
   const touchStartX = useRef<number | null>(null);
 
-  const [trustIdx, setTrustIdx] = useState(0);
+  const trustTotal = HERO_TRUST_ITEMS.length;
+  // Track circular infinito con 2 clones a cada lado para mantener el peek simétrico al dar la vuelta
+  const extendedTrustItems = [
+    HERO_TRUST_ITEMS[trustTotal - 2],
+    HERO_TRUST_ITEMS[trustTotal - 1],
+    ...HERO_TRUST_ITEMS,
+    HERO_TRUST_ITEMS[0],
+    HERO_TRUST_ITEMS[1],
+  ];
+  const [trustTrackIdx, setTrustTrackIdx] = useState(2);
+  const [trustAnimate, setTrustAnimate] = useState(true);
   const [trustPaused, setTrustPaused] = useState(false);
   const trustTouchStartX = useRef<number | null>(null);
-  const trustTotal = HERO_TRUST_ITEMS.length;
 
-  const goTrustPrev = () => setTrustIdx((prev) => (prev - 1 + trustTotal) % trustTotal);
-  const goTrustNext = () => setTrustIdx((prev) => (prev + 1) % trustTotal);
+  const trustIdx = ((trustTrackIdx - 2) % trustTotal + trustTotal) % trustTotal;
+
+  const goTrustPrev = () => {
+    setTrustAnimate(true);
+    setTrustTrackIdx((prev) => (prev <= 1 ? prev : prev - 1));
+  };
+  const goTrustNext = () => {
+    setTrustAnimate(true);
+    setTrustTrackIdx((prev) => (prev >= trustTotal + 2 ? prev : prev + 1));
+  };
+  const goTrustTo = (realIdx: number) => {
+    setTrustAnimate(true);
+    setTrustTrackIdx(realIdx + 2);
+  };
+
+  const handleTrustTransitionEnd = () => {
+    if (trustTrackIdx >= trustTotal + 2) {
+      setTrustAnimate(false);
+      setTrustTrackIdx(2);
+    } else if (trustTrackIdx <= 1) {
+      setTrustAnimate(false);
+      setTrustTrackIdx(trustTotal + 1);
+    }
+  };
 
   useEffect(() => {
     if (trustPaused) return;
     const id = setInterval(() => {
-      setTrustIdx((prev) => (prev + 1) % trustTotal);
+      setTrustAnimate(true);
+      setTrustTrackIdx((prev) => (prev >= trustTotal + 2 ? 2 : prev + 1));
     }, 3500);
     return () => clearInterval(id);
   }, [trustPaused, trustTotal]);
@@ -380,7 +412,7 @@ const HeroSection = ({
           ))}
         </div>
 
-        {/* Mobile: Carrusel centrado auto-rotativo con peek simétrico izquierda/derecha */}
+        {/* Mobile: Carrusel circular deslizante con transición lateral fluida */}
         <div
           className="md:hidden relative overflow-hidden py-1"
           onTouchStart={(e) => {
@@ -400,56 +432,49 @@ const HeroSection = ({
             setTimeout(() => setTrustPaused(false), 4000);
           }}
         >
-          {(() => {
-            const prevItem = HERO_TRUST_ITEMS[(trustIdx - 1 + trustTotal) % trustTotal];
-            const currItem = HERO_TRUST_ITEMS[trustIdx];
-            const nextItem = HERO_TRUST_ITEMS[(trustIdx + 1) % trustTotal];
-
-            const renderTrustCard = (
-              item: HeroTrustItem,
-              variant: 'prev' | 'active' | 'next'
-            ) => {
-              const isActive = variant === 'active';
+          <div
+            onTransitionEnd={handleTrustTransitionEnd}
+            className={`flex items-stretch ${
+              trustAnimate ? 'transition-transform duration-500 ease-out' : ''
+            }`}
+            style={{
+              transform: `translateX(calc(11% - ${trustTrackIdx * 78}%))`,
+            }}
+          >
+            {extendedTrustItems.map((item, idx) => {
+              const isActive = idx === trustTrackIdx;
+              const isPrev = idx === trustTrackIdx - 1;
+              const isNext = idx === trustTrackIdx + 1;
               return (
-                <button
-                  key={`${variant}-${item.id}`}
-                  type="button"
-                  onClick={
-                    variant === 'prev'
-                      ? goTrustPrev
-                      : variant === 'next'
-                        ? goTrustNext
-                        : undefined
-                  }
-                  className={`flex-shrink-0 w-[76vw] max-w-[300px] bg-white rounded-2xl px-4 py-3.5 flex items-center gap-3 text-left transition-all duration-300 ${
-                    isActive
-                      ? 'opacity-100 scale-100 shadow-lg'
-                      : 'opacity-45 scale-95 cursor-pointer'
-                  }`}
+                <div
+                  key={`${item.id}-${idx}`}
+                  className="w-[78%] flex-shrink-0 px-1.5"
                 >
-                  <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center flex-shrink-0">
-                    <TrustIcon id={item.id} accentClass={campaignPreset.accentTextClass} />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-[13px] font-extrabold text-neutral-900 leading-tight truncate">
-                      {item.title}
-                    </p>
-                    <p className="text-xs text-neutral-500 leading-snug mt-0.5 line-clamp-2">
-                      {item.subtitle}
-                    </p>
-                  </div>
-                </button>
+                  <button
+                    type="button"
+                    onClick={isPrev ? goTrustPrev : isNext ? goTrustNext : undefined}
+                    className={`w-full h-full bg-white rounded-2xl px-4 py-3.5 flex items-center gap-3 text-left transition-all duration-500 ease-out ${
+                      isActive
+                        ? 'opacity-100 scale-100 shadow-lg'
+                        : 'opacity-45 scale-95 cursor-pointer'
+                    }`}
+                  >
+                    <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center flex-shrink-0">
+                      <TrustIcon id={item.id} accentClass={campaignPreset.accentTextClass} />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-extrabold text-neutral-900 leading-tight truncate">
+                        {item.title}
+                      </p>
+                      <p className="text-xs text-neutral-500 leading-snug mt-0.5 line-clamp-2">
+                        {item.subtitle}
+                      </p>
+                    </div>
+                  </button>
+                </div>
               );
-            };
-
-            return (
-              <div className="flex items-center justify-center gap-2.5">
-                {renderTrustCard(prevItem, 'prev')}
-                {renderTrustCard(currItem, 'active')}
-                {renderTrustCard(nextItem, 'next')}
-              </div>
-            );
-          })()}
+            })}
+          </div>
 
           {/* Indicadores discretos */}
           <div className="flex items-center justify-center gap-1.5 mt-2.5">
@@ -457,10 +482,10 @@ const HeroSection = ({
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setTrustIdx(idx)}
+                onClick={() => goTrustTo(idx)}
                 aria-label={`Ver beneficio ${item.title}`}
-                className={`h-1 rounded-full transition-all ${
-                  idx === trustIdx ? 'w-4 bg-red-600' : 'w-1.5 bg-white/25'
+                className={`h-1 rounded-full transition-all duration-300 ${
+                  idx === trustIdx ? `w-4 ${campaignPreset.accentBgClass}` : 'w-1.5 bg-white/25'
                 }`}
               />
             ))}

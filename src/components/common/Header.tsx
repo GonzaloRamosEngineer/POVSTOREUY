@@ -7,10 +7,11 @@ import Icon from '@/components/ui/AppIcon';
 import AppImage from '@/components/ui/AppImage';
 import { readCart, CartItem, clearCart, updateQty, removeItem } from '@/lib/cart';
 import { getSupabaseBrowserClient } from '@/lib/supabaseClient'; 
-import { Camera, Bike, Dog, Mountain, Package, Zap, Video, Truck, Minus, Plus, Trash2, ArrowRight } from 'lucide-react';
+import { Camera, Bike, Dog, Mountain, Package, Zap, Video, Truck, Minus, Plus, Trash2, ArrowRight, Landmark } from 'lucide-react';
 import { globalMessages } from '@/messages/globalMessages';
 import MarqueeBanner from '@/app/homepage/components/MarqueeBanner';
 import { PovLogoMark, useCampaign } from '@/components/campaign/CampaignProvider';
+import { resolvePriceTiers } from '@/lib/pricing/priceTiers';
 import type { HeroMarqueeConfig } from '@/lib/hero/heroConfig';
 
 interface HeaderProps {
@@ -36,6 +37,9 @@ const getSmartIcon = (name: string, className: string) => {
 };
 
 const Header = ({ isAdminMode = false, marqueeConfig }: HeaderProps) => {
+  const { campaign, active: hasActiveCampaign, preset: campaignPreset } = useCampaign();
+  const campaignLabel = campaign.badgeText || campaignPreset.defaultBadge || 'OFERTAS';
+
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   
@@ -143,7 +147,23 @@ const Header = ({ isAdminMode = false, marqueeConfig }: HeaderProps) => {
   }, [supabase]);
 
   const cartItemCount = cartItems.reduce((total, item) => total + item.quantity, 0);
-  const cartTotal = cartItems.reduce((total, item) => total + item.price * item.quantity, 0);
+  const cartTotal = cartItems.reduce((total, item) => {
+    const tiers = resolvePriceTiers({
+      price: item.price,
+      cashPrice: item.cash_price,
+      cardPrice: item.card_price,
+    });
+    return total + tiers.mainPrice * item.quantity;
+  }, 0);
+  const cartTransferTotal = cartItems.reduce((total, item) => {
+    const tiers = resolvePriceTiers({
+      price: item.price,
+      cashPrice: item.cash_price,
+      cardPrice: item.card_price,
+    });
+    return total + (tiers.transferPrice ?? tiers.mainPrice) * item.quantity;
+  }, 0);
+  const hasCartTransferDiscount = cartTransferTotal < cartTotal;
 
   // NUEVA FUNCIÓN PARA EJECUTAR EL BORRADO
   const executeClearCart = () => {
@@ -176,8 +196,6 @@ const Header = ({ isAdminMode = false, marqueeConfig }: HeaderProps) => {
   }
 
   const { nav, mobileMenu, cart, header } = globalMessages;
-  const { campaign, active: hasActiveCampaign, preset: campaignPreset } = useCampaign();
-  const campaignLabel = campaign.badgeText || campaignPreset.defaultBadge || 'OFERTAS';
 
   return (
     <>
@@ -608,9 +626,25 @@ const Header = ({ isAdminMode = false, marqueeConfig }: HeaderProps) => {
                                 </button>
                               </div>
 
-                              <p className="text-sm font-mono font-extrabold text-neutral-900">
-                                $U {(item.price * item.quantity).toLocaleString('es-UY')}
-                              </p>
+                              {(() => {
+                                const itemTiers = resolvePriceTiers({
+                                  price: item.price,
+                                  cashPrice: item.cash_price,
+                                  cardPrice: item.card_price,
+                                });
+                                return (
+                                  <div className="text-right">
+                                    <p className="text-sm font-mono font-extrabold text-neutral-900 leading-tight">
+                                      $U {(itemTiers.mainPrice * item.quantity).toLocaleString('es-UY')}
+                                    </p>
+                                    {itemTiers.transferPrice !== null && (
+                                      <p className="text-[10px] font-semibold text-emerald-700 leading-tight mt-0.5">
+                                        $U {(itemTiers.transferPrice * item.quantity).toLocaleString('es-UY')} transf.
+                                      </p>
+                                    )}
+                                  </div>
+                                );
+                              })()}
                             </div>
                           </div>
                         </div>
@@ -646,13 +680,24 @@ const Header = ({ isAdminMode = false, marqueeConfig }: HeaderProps) => {
                         $U {estimatedFinalTotal.toLocaleString('es-UY')}
                       </span>
                     </div>
+                    {hasCartTransferDiscount && (
+                      <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200/80 text-xs text-emerald-800">
+                        <span className="inline-flex items-center gap-1.5 font-semibold">
+                          <Landmark className="w-3.5 h-3.5 text-emerald-700 flex-shrink-0" />
+                          Por transferencia
+                        </span>
+                        <span className="font-mono font-black text-emerald-800 whitespace-nowrap">
+                          $U {(cartTransferTotal + shippingCost).toLocaleString('es-UY')}
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   <div className="space-y-2 pt-1">
                     <Link
                       href="/checkout-payment"
                       onClick={handleNavigate}
-                      className="w-full py-3.5 px-4 bg-red-600 hover:bg-red-700 text-white font-extrabold uppercase tracking-wider text-xs sm:text-sm rounded-xl transition-all shadow-md shadow-red-600/20 flex items-center justify-center gap-2"
+                      className={`w-full py-3.5 px-4 font-extrabold uppercase tracking-wider text-xs sm:text-sm rounded-xl transition-all shadow-md flex items-center justify-center gap-2 ${campaignPreset.ctaClass}`}
                     >
                       <span>Finalizar compra</span>
                       <ArrowRight className="w-4 h-4" />

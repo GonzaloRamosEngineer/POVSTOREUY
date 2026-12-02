@@ -61,11 +61,11 @@ export default function ActivitiesSection({
   config = DEFAULT_ACTIVITIES_CONFIG,
   compact = false,
 }: ActivitiesSectionProps) {
+  const { preset: campaignPreset } = useCampaign();
+
   if (!config?.enabled || !config.items || config.items.length === 0) {
     return null;
   }
-
-  const { preset: campaignPreset } = useCampaign();
 
   const count = config.items.length;
   const gridColsClass = compact

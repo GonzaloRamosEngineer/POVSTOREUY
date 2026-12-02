@@ -1,20 +1,32 @@
-    'use client';
+'use client';
 
-    export default function WhatsAppButton() {
-    // Reemplazá con tu número real. Formato: Código de país (598) + número sin el 0 inicial
-    const phoneNumber = "59896482949"; 
-    const defaultMessage = "¡Hola! Vengo de la tienda web y tengo una consulta.";
-    const waLink = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(defaultMessage)}`;
+import { usePathname } from 'next/navigation';
 
-    return (
-        <a
-        href={waLink}
-        target="_blank"
-        rel="noopener noreferrer"
-        // CAMBIO APLICADO: Lo colocamos abajo a la DERECHA (bottom-6 right-6)
-        className="fixed bottom-6 right-6 z-[200] flex items-center justify-center w-14 h-14 bg-[#25D366] text-white rounded-full shadow-lg shadow-[#25D366]/30 hover:scale-110 hover:shadow-xl hover:shadow-[#25D366]/40 transition-all duration-300 group"
-        aria-label="Contactar por WhatsApp"
-        >
+export default function WhatsAppButton() {
+  const pathname = usePathname();
+  if (pathname?.startsWith('/admin')) {
+    return null;
+  }
+  const isProductPage = pathname?.startsWith('/products/');
+
+  // Reemplazá con tu número real. Formato: Código de país (598) + número sin el 0 inicial
+  const phoneNumber = '59896482949';
+  const defaultMessage = '¡Hola! Vengo de la tienda web y tengo una consulta.';
+  const waLink = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(defaultMessage)}`;
+
+  return (
+    <a
+      href={waLink}
+      target="_blank"
+      rel="noopener noreferrer"
+      // En /products/[slug] lo elevamos sobre la barra fija inferior para que nunca tape el botón de compra
+      className={`fixed z-[200] flex items-center justify-center bg-[#25D366] text-white rounded-full shadow-lg shadow-[#25D366]/30 hover:scale-110 hover:shadow-xl hover:shadow-[#25D366]/40 transition-all duration-300 group ${
+        isProductPage
+          ? 'bottom-[108px] right-4 w-12 h-12 sm:bottom-[84px] sm:right-6 sm:w-14 sm:h-14'
+          : 'bottom-6 right-6 w-14 h-14'
+      }`}
+      aria-label="Contactar por WhatsApp"
+    >
         {/* Círculo expansivo de fondo (efecto "latido" suave) */}
         <span className="absolute inset-0 rounded-full bg-[#25D366] animate-ping opacity-20"></span>
         

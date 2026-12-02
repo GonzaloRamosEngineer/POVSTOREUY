@@ -8,6 +8,7 @@ import {
   CampaignDiscountSeal,
   useCampaign,
 } from '@/components/campaign/CampaignProvider';
+import { parseVideoSource } from '@/lib/hero/heroConfig';
 
 interface GalleryImage {
   id: string;
@@ -124,23 +125,57 @@ export default function ProductGallery({
             </div>
           )}
           {selectedImage.type === 'video' ? (
-            <div
-              className="w-full h-full flex items-center justify-center bg-gray-50"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <a
-                href={selectedImage.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex flex-col items-center group/video"
-              >
-                <div className="w-16 h-16 bg-red-600 rounded-full flex items-center justify-center mb-4 group-hover/video:scale-110 transition-transform">
-                  <Icon name="PlayCircleIcon" size={32} className="text-white ml-1" variant="solid" />
+            (() => {
+              const parsed = parseVideoSource(selectedImage.url);
+              return (
+                <div
+                  className="relative w-full h-full flex items-center justify-center bg-black rounded-xl overflow-hidden"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {parsed.kind === 'video' && (
+                    <video
+                      key={parsed.url}
+                      src={parsed.url}
+                      controls
+                      playsInline
+                      preload="metadata"
+                      className="w-full h-full object-contain bg-black"
+                    />
+                  )}
+                  {parsed.kind === 'youtube' && (
+                    <iframe
+                      src={parsed.embedUrl.replace('autoplay=1', 'autoplay=0')}
+                      title={selectedImage.alt || productName}
+                      className="w-full h-full border-0"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                    />
+                  )}
+                  {parsed.kind === 'instagram' && (
+                    <iframe
+                      src={parsed.embedUrl}
+                      title={selectedImage.alt || productName}
+                      className="w-full h-full border-0 bg-black"
+                      allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+                      allowFullScreen
+                    />
+                  )}
+                  {parsed.kind === 'empty' && (
+                    <a
+                      href={selectedImage.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex flex-col items-center text-white/80 hover:text-white p-4"
+                    >
+                      <div className="w-14 h-14 bg-red-600 rounded-full flex items-center justify-center mb-3">
+                        <Icon name="PlayCircleIcon" size={30} className="text-white ml-0.5" variant="solid" />
+                      </div>
+                      <p className="text-sm font-bold">Abrir video</p>
+                    </a>
+                  )}
                 </div>
-                <p className="text-sm text-gray-900 font-bold">Ver Video Externo</p>
-                <p className="text-xs text-gray-500 mt-1">{selectedImage.url}</p>
-              </a>
-            </div>
+              );
+            })()
           ) : (
             <AppImage
               key={selectedImage.id}
@@ -188,24 +223,29 @@ export default function ProductGallery({
           )}
         </div>
 
-        {/* Thumbnails desktop */}
+        {/* Thumbnails (mobile scrollable + desktop grid) */}
         {images.length > 1 && (
-          <div className="hidden md:grid grid-cols-5 gap-3">
+          <div className="flex md:grid md:grid-cols-5 overflow-x-auto md:overflow-visible gap-2.5 pb-1 md:pb-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {images.map((image, index) => (
               <button
                 key={image.id}
                 onClick={() => setSelectedIndex(index)}
-                className={`relative aspect-square rounded-lg overflow-hidden border-2 transition-all duration-200 ${
+                className={`relative flex-shrink-0 w-16 h-16 md:w-auto md:h-auto aspect-square rounded-xl overflow-hidden border-2 transition-all duration-200 bg-white ${
                   index === safeIndex
-                    ? 'border-blue-600 opacity-100 ring-2 ring-blue-100'
-                    : 'border-transparent opacity-70 hover:opacity-100 hover:border-gray-300'
+                    ? 'border-neutral-900 opacity-100 ring-2 ring-neutral-900/15'
+                    : 'border-neutral-200/80 opacity-75 hover:opacity-100 hover:border-neutral-400'
                 }`}
-                aria-label={`Seleccionar imagen ${index + 1}`}
+                aria-label={image.type === 'video' ? 'Ver video' : `Seleccionar imagen ${index + 1}`}
                 type="button"
               >
                 {image.type === 'video' ? (
-                  <div className="w-full h-full flex items-center justify-center bg-gray-100">
-                    <Icon name="VideoCameraIcon" size={20} className="text-gray-500" />
+                  <div className="w-full h-full flex flex-col items-center justify-center bg-neutral-900 text-white gap-1">
+                    <span className="w-7 h-7 rounded-full bg-red-600 flex items-center justify-center shadow-sm">
+                      <Icon name="PlayIcon" size={14} className="text-white ml-0.5" variant="solid" />
+                    </span>
+                    <span className="text-[9px] font-extrabold uppercase tracking-wider text-white/90">
+                      Video
+                    </span>
                   </div>
                 ) : (
                   <AppImage

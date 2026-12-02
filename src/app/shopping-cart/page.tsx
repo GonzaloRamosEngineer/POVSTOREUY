@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Header from '@/components/common/Header';
 import ShoppingCartInteractive from './components/ShoppingCartInteractive';
 
 export const metadata: Metadata = {
@@ -8,10 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function ShoppingCartPage() {
-  return (
-    <>
-      <Header />
-      <ShoppingCartInteractive />
-    </>
-  );
+  return <ShoppingCartInteractive />;
 }

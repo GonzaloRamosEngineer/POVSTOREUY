@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Header from '@/components/common/Header';
 import CheckoutPaymentInteractive from './components/CheckoutPaymentInteractive';
 
 export const metadata: Metadata = {
@@ -8,10 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function CheckoutPaymentPage() {
-  return (
-    <>
-      <Header />
-      <CheckoutPaymentInteractive />
-    </>
-  );
+  return <CheckoutPaymentInteractive />;
 }

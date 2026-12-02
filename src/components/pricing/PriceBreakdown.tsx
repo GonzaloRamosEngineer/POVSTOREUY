@@ -21,6 +21,11 @@ interface PriceBreakdownProps {
 }
 
 const fmt = (n: number) => n.toLocaleString('es-UY');
+const fmtInstallment = (n: number) =>
+  (n / 12).toLocaleString('es-UY', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 
 export default function PriceBreakdown({
   tiers,
@@ -99,42 +104,58 @@ export default function PriceBreakdown({
 
   // variant === 'detail'
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+    <div className="space-y-3">
+      <div className="space-y-1.5">
         {listPrice !== null && (
-          <span className="flex items-baseline gap-1.5">
-            <span className="text-[11px] text-neutral-400">{msg.listPrice}</span>
+          <p className="flex items-baseline gap-1.5 leading-none">
+            <span className="text-xs text-neutral-500">{msg.listPrice}</span>
             <span className="text-sm font-mono text-neutral-400 line-through">
               $U {fmt(listPrice)}
             </span>
-          </span>
+          </p>
         )}
-      </div>
 
-      <div className="flex flex-wrap items-baseline gap-2.5">
-        <span className="text-3xl sm:text-[34px] font-mono font-black text-neutral-900 tracking-tight leading-none">
-          $U {fmt(mainPrice)}
-        </span>
-        {savingsAmount > 0 && (
-          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/90">
-            {msg.savings(fmt(savingsAmount))}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="text-3xl sm:text-[36px] font-mono font-black text-neutral-900 tracking-tight leading-none">
+            $U {fmt(mainPrice)}
           </span>
+          {savingsAmount > 0 && (
+            <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-neutral-200/75 text-neutral-700">
+              {msg.savings(fmt(savingsAmount))}
+            </span>
+          )}
+        </div>
+
+        {showInstallments && mainPrice > 0 && (
+          <div className="pt-1 leading-snug">
+            <p className="text-sm text-neutral-900">
+              {msg.installmentsPrefix}{' '}
+              <strong className="font-mono font-black">
+                $U {fmtInstallment(mainPrice)}
+              </strong>
+            </p>
+            <p className="text-xs sm:text-[13px] text-neutral-500">
+              {msg.installmentsSub}
+            </p>
+          </div>
         )}
       </div>
 
       {transferPrice !== null && (
-        <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm font-semibold text-emerald-700">
-          <Landmark className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
-          <span>{msg.transferLong}:</span>
-          <span className="font-mono font-black">$U {fmt(transferPrice)}</span>
-          <span className="text-xs font-normal text-emerald-600/90">
-            ({msg.transferSavings(fmt(transferSavings))})
-          </span>
-        </p>
-      )}
-
-      {showInstallments && (
-        <p className="text-xs text-neutral-500">{msg.installments}</p>
+        <div className="pt-3 border-t border-neutral-200/80 space-y-0.5">
+          <p className="flex items-center gap-1.5 text-base font-bold text-emerald-700 leading-snug">
+            <Landmark className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
+            <span>
+              {msg.transferLong}:{' '}
+              <span className="font-mono font-black">$U {fmt(transferPrice)}</span>
+            </span>
+          </p>
+          {transferSavings > 0 && (
+            <p className="text-xs sm:text-[13px] font-medium text-emerald-700/90">
+              {msg.transferSavingsExtra(fmt(transferSavings))}
+            </p>
+          )}
+        </div>
       )}
     </div>
   );

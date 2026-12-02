@@ -127,7 +127,7 @@ export default async function ProductPage({ params }: Props) {
   ];
 
   return (
-    <div className="min-h-screen bg-[#F9F9F9]">
+    <div className="min-h-screen bg-[#F9F9F9] overflow-x-clip">
       {/* ✅ NO renderizamos Header acá porque ya viene desde layout.tsx */}
       <main className="pt-0">
         <section id="overview">
