@@ -176,9 +176,9 @@ export async function POST(request: Request) {
         console.warn('[mp-process-payment] Stock apply issue:', stockResult.reason);
       }
 
-      // Notificaciones no bloqueantes (mismas que mp-webhook).
-      try {
-        await sendOrderConfirmationEmail({
+      // Notificaciones en paralelo (no bloqueantes) para reducir la latencia de respuesta al checkout.
+      const sideEffects: Promise<unknown>[] = [
+        sendOrderConfirmationEmail({
           supabase,
           order: {
             id: order.id,
@@ -192,22 +192,24 @@ export async function POST(request: Request) {
             tracking_number: order.tracking_number,
             created_at: order.created_at,
           },
-        });
-      } catch (emailErr) {
-        console.warn('[mp-process-payment] Confirmation email error:', emailErr);
-      }
+        }).catch((emailErr) => {
+          console.warn('[mp-process-payment] Confirmation email error:', emailErr);
+        }),
+      ];
 
       if (order.matchbot_intent_id) {
-        try {
-          await notifyMatchbotCommerceEvent({
+        sideEffects.push(
+          notifyMatchbotCommerceEvent({
             intentId: order.matchbot_intent_id,
             event: 'paid',
             orderReference: order.order_number || orderId,
-          });
-        } catch (mbErr) {
-          console.warn('[mp-process-payment] MatchBot notify error:', mbErr);
-        }
+          }).catch((mbErr) => {
+            console.warn('[mp-process-payment] MatchBot notify error:', mbErr);
+          })
+        );
       }
+
+      await Promise.allSettled(sideEffects);
 
       const lookupSecret = process.env.ORDER_LOOKUP_SECRET;
       const lookupToken = lookupSecret ? signOrderLookupToken(orderId, lookupSecret) : null;

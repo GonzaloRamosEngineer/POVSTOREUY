@@ -4,7 +4,6 @@ import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Icon from '@/components/ui/AppIcon';
 import OrderSummary from './OrderSummary';
-import MercadoPagoForm from './MercadoPagoForm';
 import MercadoPagoBrick, { type BrickPaymentResult } from './MercadoPagoBrick';
 import BankTransferForm from './BankTransferForm';
 import CustomerInfoForm from './CustomerInfoForm';
@@ -555,7 +554,7 @@ export default function CheckoutPaymentInteractive() {
                   </h2>
 
                   <div className="grid grid-cols-1 gap-3">
-                    {/* Opción 1: Tarjeta embebida (Brick) */}
+                    {/* Opción 1: Tarjeta embebida a través de Mercado Pago */}
                     <button
                       type="button"
                       onClick={() => setPaymentOption('card_brick')}
@@ -579,15 +578,15 @@ export default function CheckoutPaymentInteractive() {
                       <div className="flex-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-semibold text-sm sm:text-base text-foreground">
-                            Tarjeta de crédito o débito
+                            Tarjeta de crédito o débito · a través de Mercado Pago
                           </span>
                           <span className="px-2 py-0.5 rounded-full bg-neutral-900 text-white text-[11px] font-semibold">
                             Hasta 12 cuotas sin interés
                           </span>
                         </div>
                         <p className="text-xs text-muted-foreground mt-0.5">
-                          Pagá directo acá sin salir de POV Store · Desde $U{' '}
-                          {installmentPreview.toLocaleString('es-UY')}/mes
+                          Visa, Oca, Mastercard, Amex, Lider, Diners · Pagás acá sin iniciar sesión (desde $U{' '}
+                          {installmentPreview.toLocaleString('es-UY')}/mes)
                         </p>
                       </div>
                     </button>
@@ -631,7 +630,7 @@ export default function CheckoutPaymentInteractive() {
                       </div>
                     </button>
 
-                    {/* Opción 3: Cuenta de Mercado Pago (Checkout Pro) */}
+                    {/* Opción 3: Cuenta de Mercado Pago */}
                     <button
                       type="button"
                       onClick={() => setPaymentOption('mp_pro')}
@@ -654,10 +653,10 @@ export default function CheckoutPaymentInteractive() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <span className="font-semibold text-sm sm:text-base text-foreground">
-                          Cuenta de Mercado Pago
+                          Mercado Pago
                         </span>
                         <p className="text-xs text-muted-foreground mt-0.5">
-                          Pagá con tu dinero disponible o tarjetas guardadas en Mercado Pago
+                          Con tus tarjetas cargadas en Mercado Pago o tu dinero en cuenta. Iniciás sesión en Mercado Pago para pagar.
                         </p>
                       </div>
                     </button>
@@ -671,7 +670,8 @@ export default function CheckoutPaymentInteractive() {
                         payerEmail={customerInfo.email}
                         ensureOrder={createOrder}
                         onSuccess={handleBrickSuccess}
-                        onFallbackToCheckoutPro={() => setPaymentOption('mp_pro')}
+                        onPayWithMpWallet={handlePayMercadoPagoPro}
+                        isRedirectingWallet={isProcessing}
                       />
                     )}
 
@@ -686,10 +686,37 @@ export default function CheckoutPaymentInteractive() {
                     )}
 
                     {paymentOption === 'mp_pro' && (
-                      <MercadoPagoForm
-                        onPay={handlePayMercadoPagoPro}
-                        isProcessing={isProcessing}
-                      />
+                      <div className="space-y-4 animate-in fade-in duration-200">
+                        <div className="flex items-start gap-3 rounded-xl border border-neutral-200 bg-neutral-50/80 p-4">
+                          <Icon
+                            name="InformationCircleIcon"
+                            size={20}
+                            className="text-neutral-600 flex-shrink-0 mt-0.5"
+                          />
+                          <p className="text-xs sm:text-sm text-neutral-700 leading-relaxed">
+                            Te llevamos al sitio seguro de Mercado Pago para que elijas cómo pagar (dinero en cuenta o tus tarjetas guardadas). Al terminar volvés a la tienda.
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={isProcessing}
+                          onClick={handlePayMercadoPagoPro}
+                          className="w-full inline-flex items-center justify-center gap-2.5 px-6 py-4 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white font-semibold text-base shadow-md transition-all disabled:opacity-60 disabled:cursor-wait"
+                        >
+                          {isProcessing ? (
+                            <>
+                              <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                              <span>Abriendo Mercado Pago...</span>
+                            </>
+                          ) : (
+                            <>
+                              <span>Continuar a Mercado Pago</span>
+                              <Icon name="ArrowRightIcon" size={18} />
+                            </>
+                          )}
+                        </button>
+                      </div>
                     )}
                   </div>
                 </div>

@@ -13,12 +13,15 @@ export interface BrickPaymentResult {
   lookupToken: string | null;
 }
 
+type ProcessingStage = 'idle' | 'creating' | 'charging' | 'confirmed';
+
 interface MercadoPagoBrickProps {
   amount: number;
   payerEmail: string;
   ensureOrder: () => Promise<{ orderId: string; orderNumber: string; total: number }>;
   onSuccess: (result: BrickPaymentResult) => void;
-  onFallbackToCheckoutPro: () => void;
+  onPayWithMpWallet: () => void;
+  isRedirectingWallet?: boolean;
 }
 
 export default function MercadoPagoBrick({
@@ -26,11 +29,13 @@ export default function MercadoPagoBrick({
   payerEmail,
   ensureOrder,
   onSuccess,
-  onFallbackToCheckoutPro,
+  onPayWithMpWallet,
+  isRedirectingWallet = false,
 }: MercadoPagoBrickProps) {
   const publicKey = process.env.NEXT_PUBLIC_MP_PUBLIC_KEY?.trim() || '';
   const [sdkReady, setSdkReady] = useState(false);
   const [brickReady, setBrickReady] = useState(false);
+  const [processingStage, setProcessingStage] = useState<ProcessingStage>('idle');
   const [rejectionMessage, setRejectionMessage] = useState<string | null>(null);
   const [brickError, setBrickError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
@@ -66,10 +71,11 @@ export default function MercadoPagoBrick({
         </div>
         <button
           type="button"
-          onClick={onFallbackToCheckoutPro}
-          className="px-4 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white text-sm font-semibold rounded-lg transition-colors"
+          disabled={isRedirectingWallet}
+          onClick={onPayWithMpWallet}
+          className="px-4 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-60"
         >
-          Continuar con Checkout de Mercado Pago
+          {isRedirectingWallet ? 'Redirigiendo a Mercado Pago...' : 'Continuar en Mercado Pago'}
         </button>
       </div>
     );
@@ -78,9 +84,14 @@ export default function MercadoPagoBrick({
   const handleSubmit = async (formData: any) => {
     setRejectionMessage(null);
     setBrickError(null);
+    setProcessingStage('creating');
 
     try {
       const order = await ensureOrder();
+
+      if (mountedRef.current) {
+        setProcessingStage('charging');
+      }
 
       const resp = await fetch('/api/mp-process-payment', {
         method: 'POST',
@@ -104,12 +115,16 @@ export default function MercadoPagoBrick({
         const errMsg =
           data?.error || 'No pudimos procesar el pago. Verificá los datos e intentá nuevamente.';
         if (mountedRef.current) {
+          setProcessingStage('idle');
           setRejectionMessage(errMsg);
         }
         return;
       }
 
       if (data.ok && (data.status === 'approved' || data.status === 'pending')) {
+        if (mountedRef.current) {
+          setProcessingStage('confirmed');
+        }
         onSuccess({
           status: data.status,
           orderId: data.orderId || order.orderId,
@@ -119,8 +134,9 @@ export default function MercadoPagoBrick({
         return;
       }
 
-      // Pago rechazado por el emisor: mostramos mensaje claro en español y dejamos reintentar.
+      // Pago rechazado por el emisor: cerramos overlay y mostramos mensaje claro en español.
       if (mountedRef.current) {
+        setProcessingStage('idle');
         setRejectionMessage(
           data?.message ||
             'Tu tarjeta fue rechazada. Revisá los datos o probá con otra tarjeta.'
@@ -129,6 +145,7 @@ export default function MercadoPagoBrick({
     } catch (err: any) {
       console.error('[MercadoPagoBrick] submit error:', err);
       if (mountedRef.current) {
+        setProcessingStage('idle');
         setRejectionMessage(
           err?.message || 'Error de conexión al procesar el pago. Intentá nuevamente.'
         );
@@ -136,19 +153,85 @@ export default function MercadoPagoBrick({
     }
   };
 
+  const overlayTitle =
+    processingStage === 'creating'
+      ? 'Registrando tu pedido...'
+      : processingStage === 'charging'
+        ? 'Validando tu tarjeta con Mercado Pago...'
+        : '¡Pago confirmado!';
+
+  const overlaySubtitle =
+    processingStage === 'creating'
+      ? 'Reservando tu stock de forma segura.'
+      : processingStage === 'charging'
+        ? 'Estamos autorizando el pago con tu banco. Esto suele demorar unos segundos.'
+        : 'Ya estamos abriendo el comprobante de tu compra...';
+
+  const progressPercent =
+    processingStage === 'creating' ? 35 : processingStage === 'charging' ? 75 : 100;
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3 rounded-xl bg-neutral-50 border border-neutral-200 px-4 py-3">
-        <div className="flex items-center gap-2.5">
-          <Icon name="LockClosedIcon" size={18} className="text-emerald-600 flex-shrink-0" variant="solid" />
-          <p className="text-xs sm:text-sm text-neutral-700">
-            <span className="font-semibold text-neutral-900">Pago seguro en el sitio</span> · Procesado y encriptado por Mercado Pago.
-          </p>
+      {/* Overlay en vivo mientras se procesa el cobro para que nunca parezca tildado */}
+      {processingStage !== 'idle' && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-live="assertive"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/60 backdrop-blur-sm p-4 animate-in fade-in duration-200"
+        >
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 sm:p-7 shadow-2xl border border-neutral-200 text-center space-y-4">
+            <div className="mx-auto w-14 h-14 rounded-2xl flex items-center justify-center bg-neutral-100">
+              {processingStage === 'confirmed' ? (
+                <Icon name="CheckCircleIcon" size={34} className="text-emerald-600" variant="solid" />
+              ) : (
+                <div className="w-8 h-8 border-[3px] border-neutral-900 border-t-transparent rounded-full animate-spin" />
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <h3 className="text-lg font-heading font-bold text-neutral-900">{overlayTitle}</h3>
+              <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed">
+                {overlaySubtitle}
+              </p>
+            </div>
+
+            <div className="w-full h-2 rounded-full bg-neutral-100 overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-500 ease-out ${
+                  processingStage === 'confirmed' ? 'bg-emerald-600' : 'bg-neutral-900'
+                }`}
+                style={{ width: `${progressPercent}%` }}
+              />
+            </div>
+
+            <div className="flex items-center justify-center gap-1.5 text-[11px] font-medium text-neutral-500 pt-1">
+              <Icon name="LockClosedIcon" size={13} className="text-emerald-600" variant="solid" />
+              <span>Pago encriptado por Mercado Pago · No cierres esta ventana</span>
+            </div>
+          </div>
         </div>
-        <div className="hidden sm:flex items-center gap-1.5 text-[11px] font-semibold text-neutral-500">
-          <span className="px-2 py-0.5 rounded bg-white border border-neutral-200">Visa</span>
-          <span className="px-2 py-0.5 rounded bg-white border border-neutral-200">Master</span>
-          <span className="px-2 py-0.5 rounded bg-white border border-neutral-200">OCA</span>
+      )}
+
+      {/* Bloque destacado de seguridad y respaldo */}
+      <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/70 p-4 flex items-start justify-between gap-3">
+        <div className="flex items-start gap-3">
+          <div className="w-9 h-9 rounded-lg bg-white border border-emerald-200 flex items-center justify-center flex-shrink-0 shadow-xs">
+            <Icon name="ShieldCheckIcon" size={20} className="text-emerald-600" variant="solid" />
+          </div>
+          <div className="space-y-0.5">
+            <p className="text-xs sm:text-sm font-bold text-emerald-950">
+              Pago 100% procesado y protegido por Mercado Pago
+            </p>
+            <p className="text-[11px] sm:text-xs text-emerald-900/80 leading-snug">
+              Conexión encriptada SSL 256-bit. POV Store nunca accede ni guarda los datos de tu tarjeta.
+            </p>
+          </div>
+        </div>
+        <div className="hidden sm:flex items-center gap-1.5 text-[11px] font-semibold text-neutral-600 flex-shrink-0">
+          <span className="px-2 py-0.5 rounded bg-white border border-emerald-200/80">Visa</span>
+          <span className="px-2 py-0.5 rounded bg-white border border-emerald-200/80">Master</span>
+          <span className="px-2 py-0.5 rounded bg-white border border-emerald-200/80">OCA</span>
         </div>
       </div>
 
@@ -185,10 +268,11 @@ export default function MercadoPagoBrick({
             </button>
             <button
               type="button"
-              onClick={onFallbackToCheckoutPro}
-              className="px-3.5 py-2 rounded-lg bg-neutral-900 text-xs font-semibold text-white hover:bg-neutral-800 transition-colors"
+              disabled={isRedirectingWallet}
+              onClick={onPayWithMpWallet}
+              className="px-3.5 py-2 rounded-lg bg-neutral-900 text-xs font-semibold text-white hover:bg-neutral-800 transition-colors disabled:opacity-60"
             >
-              Pagar desde Mercado Pago
+              {isRedirectingWallet ? 'Redirigiendo...' : 'Pagar desde Mercado Pago'}
             </button>
           </div>
         </div>
@@ -234,7 +318,7 @@ export default function MercadoPagoBrick({
                   },
                 },
                 texts: {
-                  formSubmit: `Pagar $${amount.toLocaleString('es-UY')}`,
+                  formSubmit: `Pagar $${amount.toLocaleString('es-UY')} de forma segura`,
                 },
               },
             }}
@@ -253,6 +337,28 @@ export default function MercadoPagoBrick({
           />
         </div>
       )}
+
+      {/* Micro-sellos de confianza */}
+      <div className="pt-3 border-t border-neutral-200/80 space-y-2">
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[11px] text-neutral-500">
+          <span className="inline-flex items-center gap-1">
+            <Icon name="LockClosedIcon" size={13} className="text-emerald-600" variant="solid" />
+            Encriptación SSL
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <Icon name="ShieldCheckIcon" size={13} className="text-emerald-600" variant="solid" />
+            Respaldo Mercado Pago
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <Icon name="CheckBadgeIcon" size={13} className="text-neutral-700" variant="solid" />
+            Garantía oficial Uruguay
+          </span>
+        </div>
+
+        <p className="text-center text-[11px] text-neutral-500">
+          Procesado de forma segura por Mercado Pago. Los datos de tu tarjeta no pasan por nuestros servidores.
+        </p>
+      </div>
     </div>
   );
 }
