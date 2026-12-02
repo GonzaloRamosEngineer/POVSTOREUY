@@ -9,6 +9,11 @@ import { adminFetch, AdminFetchError } from '@/lib/api/adminFetch';
 import { toast } from 'react-hot-toast';
 import { computePackEffectiveStock, buildProductsLookup } from '@/lib/packs/computePackStock';
 import { parseVideoSource } from '@/lib/hero/heroConfig';
+import {
+  BADGE_COLOR_PRESETS,
+  isValidBadgeVariant,
+  resolveBadgePresentation,
+} from '@/lib/pricing/badgeStyle';
 
 type Mode = 'create' | 'edit';
 type SimpleProduct = { id: string; name: string; stock_count?: number | null; is_active?: boolean };
@@ -32,7 +37,7 @@ stock: number;
 
 type PackBadge = {
 text: string;
-variant: 'red' | 'green' | 'orange' | 'blue';
+variant: string;
 };
 
 type PackComponentRole = 'primary' | 'component';
@@ -115,8 +120,8 @@ const badge =
     : rawPack?.badge && typeof rawPack.badge === 'object'
         ? {
             text: String(rawPack.badge.text || ''),
-            variant: ['red', 'green', 'orange', 'blue'].includes(String(rawPack.badge.variant))
-            ? (rawPack.badge.variant as PackBadge['variant'])
+            variant: isValidBadgeVariant(rawPack.badge.variant)
+            ? String(rawPack.badge.variant).trim()
             : 'red',
         }
         : { text: '', variant: 'red' as const };
@@ -1733,27 +1738,80 @@ return (
                 </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                    <label className="text-[10px] font-bold uppercase text-gray-500">Color del Badge</label>
-                    <select
-                    value={pack.badge?.variant || 'red'}
-                    onChange={(e) =>
-                        updatePack(idx, 'badge', {
-                        text: pack.badge?.text || '',
-                        variant: e.target.value as 'red' | 'green' | 'orange' | 'blue',
-                        })
-                    }
-                    className="w-full p-2 border border-gray-300 rounded bg-white text-sm"
-                    >
-                    <option value="red">Rojo</option>
-                    <option value="green">Verde</option>
-                    <option value="orange">Naranja</option>
-                    <option value="blue">Azul</option>
-                    </select>
+                <div className="space-y-2.5 bg-neutral-50 border border-neutral-200/80 rounded-xl p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <label className="text-[10px] font-bold uppercase text-neutral-500">
+                            Color del Badge (paleta o color libre)
+                        </label>
+                        {pack.badge?.text?.trim() && (() => {
+                            const preview = resolveBadgePresentation(pack.badge.variant, pack.badge.text);
+                            return (
+                                <span
+                                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide ${preview.className}`}
+                                    style={preview.style}
+                                >
+                                    {pack.badge.text}
+                                </span>
+                            );
+                        })()}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                        {BADGE_COLOR_PRESETS.map((preset) => {
+                            const isActive = (pack.badge?.variant || 'red') === preset.id;
+                            return (
+                                <button
+                                    key={preset.id}
+                                    type="button"
+                                    onClick={() =>
+                                        updatePack(idx, 'badge', {
+                                            text: pack.badge?.text || '',
+                                            variant: preset.id,
+                                        })
+                                    }
+                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all ${
+                                        isActive
+                                            ? 'border-neutral-900 bg-white text-neutral-900 shadow-xs ring-1 ring-neutral-900/15'
+                                            : 'border-neutral-200 bg-white text-neutral-600 hover:border-neutral-300'
+                                    }`}
+                                >
+                                    <span
+                                        className="w-3 h-3 rounded-full border border-black/15 flex-shrink-0"
+                                        style={{ backgroundColor: preset.swatch }}
+                                    />
+                                    <span>{preset.label}</span>
+                                </button>
+                            );
+                        })}
+
+                        <label
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-all ${
+                                String(pack.badge?.variant || '').startsWith('#')
+                                    ? 'border-neutral-900 bg-white text-neutral-900 shadow-xs ring-1 ring-neutral-900/15'
+                                    : 'border-neutral-200 bg-white text-neutral-600 hover:border-neutral-300'
+                            }`}
+                            title="Elegir cualquier color personalizado"
+                        >
+                            <input
+                                type="color"
+                                value={
+                                    /^#[0-9a-f]{6}$/i.test(String(pack.badge?.variant || ''))
+                                        ? String(pack.badge?.variant)
+                                        : '#111827'
+                                }
+                                onChange={(e) =>
+                                    updatePack(idx, 'badge', {
+                                        text: pack.badge?.text || '',
+                                        variant: e.target.value,
+                                    })
+                                }
+                                className="w-4 h-4 rounded border-0 p-0 bg-transparent cursor-pointer"
+                            />
+                            <span>Personalizado</span>
+                        </label>
+                    </div>
                 </div>
 
-                <div className="md:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <label className="flex items-center gap-3 cursor-pointer bg-blue-50/50 border border-blue-100 p-3 rounded-lg hover:bg-blue-50 transition-colors">
                     <input
                         type="checkbox"
@@ -1773,7 +1831,6 @@ return (
                     />
                     <span className="text-xs font-bold text-amber-800">⭐ Destacar en Menú Superior</span>
                     </label>
-                </div>
                 </div>
 
                 <div className="space-y-2">

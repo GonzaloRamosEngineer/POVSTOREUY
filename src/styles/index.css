@@ -1,1 +1,59 @@
 @import './tailwind.css';
+
+@keyframes pov-seal-breathe {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+@keyframes pov-seal-shimmer {
+  0%, 55% {
+    transform: translateX(-140%) rotate(25deg);
+    opacity: 0;
+  }
+  65% {
+    opacity: 0.75;
+  }
+  85% {
+    transform: translateX(160%) rotate(25deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(160%) rotate(25deg);
+    opacity: 0;
+  }
+}
+
+@keyframes pov-seal-sparkle {
+  0%, 100% {
+    transform: scale(0.75) rotate(0deg);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scale(1.2) rotate(20deg);
+    opacity: 1;
+  }
+}
+
+.pov-seal-breathe {
+  animation: pov-seal-breathe 2.8s ease-in-out infinite;
+}
+
+.pov-seal-shimmer {
+  animation: pov-seal-shimmer 3.2s ease-in-out infinite;
+}
+
+.pov-seal-sparkle {
+  animation: pov-seal-sparkle 2.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pov-seal-breathe,
+  .pov-seal-shimmer,
+  .pov-seal-sparkle {
+    animation: none;
+  }
+}

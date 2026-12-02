@@ -106,10 +106,11 @@ export function CampaignDiscountSeal({
   const dims = size === 'md' ? 'w-14 h-14' : 'w-11 h-11 sm:w-12 sm:h-12';
   const numCls = size === 'md' ? 'text-[14px]' : 'text-[11px] sm:text-xs';
   const offCls = size === 'md' ? 'text-[9px]' : 'text-[8px]';
+  const isNavidad = preset.id === 'navidad';
 
   return (
     <div
-      className={`relative ${dims} flex items-center justify-center select-none pointer-events-none drop-shadow-md`}
+      className={`pov-seal-breathe relative ${dims} flex items-center justify-center select-none pointer-events-none drop-shadow-md`}
       aria-label={`${discountPercent}% de descuento`}
     >
       <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full">
@@ -121,6 +122,25 @@ export function CampaignDiscountSeal({
           strokeLinejoin="round"
         />
       </svg>
+
+      {/* Destello diagonal metálico (shimmer) */}
+      <span
+        aria-hidden="true"
+        className="absolute inset-1 rounded-full overflow-hidden pointer-events-none"
+      >
+        <span className="pov-seal-shimmer absolute -inset-y-2 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/60 to-transparent" />
+      </span>
+
+      {/* Chispita dorada sutil en modo Navideño */}
+      {isNavidad && (
+        <span
+          aria-hidden="true"
+          className="pov-seal-sparkle absolute -top-1 -right-0.5 z-20 text-[11px] leading-none text-amber-300 drop-shadow"
+        >
+          ✦
+        </span>
+      )}
+
       <div
         className="relative z-10 flex flex-col items-center justify-center leading-none -rotate-6"
         style={{ color: preset.sealText }}

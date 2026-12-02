@@ -21,6 +21,7 @@ import ProductStickyNav from './ProductStickyNav';
 import { getSupabaseBrowserClient } from '@/lib/supabaseClient';
 import { upsertCartItem } from '@/lib/cart';
 import { resolvePriceTiers } from '@/lib/pricing/priceTiers';
+import { resolveBadgePresentation } from '@/lib/pricing/badgeStyle';
 import PriceBreakdown from '@/components/pricing/PriceBreakdown';
 import Icon from '@/components/ui/AppIcon';
 import { useCampaign } from '@/components/campaign/CampaignProvider';
@@ -39,7 +40,7 @@ interface GalleryImage {
 
 type PackBadge = {
   text: string;
-  variant: 'red' | 'green' | 'orange' | 'blue';
+  variant: string;
 };
 
 interface ProductPackComponent {
@@ -91,20 +92,6 @@ interface ProductInteractiveProps {
   productInitial: ProductData;
   galleryInitial: GalleryImage[];
   addonsDictionary?: any[];
-}
-
-function getBadgeClasses(variant?: PackBadge['variant']) {
-  switch (variant) {
-    case 'green':
-      return 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200';
-    case 'orange':
-      return 'bg-amber-50 text-amber-700 ring-1 ring-amber-200';
-    case 'blue':
-      return 'bg-sky-50 text-sky-700 ring-1 ring-sky-200';
-    case 'red':
-    default:
-      return 'bg-red-50 text-red-700 ring-1 ring-red-200';
-  }
 }
 
 export default function ProductDetailsInteractive({
@@ -602,15 +589,17 @@ export default function ProductDetailsInteractive({
                             </span>
                           </div>
 
-                          {pack.badge?.text && (
-                            <span
-                              className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wide ${getBadgeClasses(
-                                pack.badge.variant
-                              )}`}
-                            >
-                              {pack.badge.text}
-                            </span>
-                          )}
+                          {pack.badge?.text && (() => {
+                            const pres = resolveBadgePresentation(pack.badge.variant, pack.badge.text);
+                            return (
+                              <span
+                                className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wide ${pres.className}`}
+                                style={pres.style}
+                              >
+                                {pack.badge.text}
+                              </span>
+                            );
+                          })()}
                         </div>
 
                         <div className="pt-1 space-y-0.5">

@@ -1,16 +1,15 @@
 'use client';
 
-import { useState } from 'react';
 import Link from 'next/link';
-import { Minus, Plus } from 'lucide-react';
+import { Tag } from 'lucide-react';
 import AppImage from '@/components/ui/AppImage';
 import Icon from '@/components/ui/AppIcon';
 import {
   CampaignDiscountSeal,
   useCampaign,
 } from '@/components/campaign/CampaignProvider';
-import PriceBreakdown from '@/components/pricing/PriceBreakdown';
 import { resolvePriceTiers } from '@/lib/pricing/priceTiers';
+import { resolveBadgePresentation } from '@/lib/pricing/badgeStyle';
 
 export interface ProductCardProps {
   id: string;
@@ -33,7 +32,6 @@ export interface ProductCardProps {
 }
 
 const ProductCard = ({
-  id,
   slug,
   name,
   price,
@@ -44,11 +42,9 @@ const ProductCard = ({
   alt,
   stockCount,
   badge,
-  onAddToCart,
 }: ProductCardProps) => {
   const safeStock = Math.max(0, Number.isFinite(stockCount) ? stockCount : 0);
   const isSoldOut = safeStock === 0;
-  const [qty, setQty] = useState(1);
   const { campaign, active: hasActiveCampaign, preset: campaignPreset } = useCampaign();
   const showLowStockBadge = campaign.showLowStockBadge !== false;
   const lowStockThreshold =
@@ -57,34 +53,18 @@ const ProductCard = ({
       : 5;
   const isLowStock = showLowStockBadge && !isSoldOut && safeStock <= lowStockThreshold;
 
-  // Precio principal = Mercado Pago; transferencia como línea secundaria.
-  // El ahorro y el sello se calculan contra el principal.
   const tiers = resolvePriceTiers({ price, cashPrice, cardPrice, originalPrice });
-  const discountPercent = tiers.discountPercent;
+  const { mainPrice, listPrice, savingsAmount, discountPercent } = tiers;
 
   const productUrl = `/products/${slug}`;
 
   const badgeText = typeof badge === 'string' ? badge : badge?.text || '';
   const badgeVariant = typeof badge === 'object' ? badge?.variant : undefined;
-
-  const badgeClasses =
-    badgeVariant === 'green' || badgeText.toUpperCase() === 'ENVÍO GRATIS'
-      ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
-      : badgeVariant === 'orange'
-      ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-200'
-      : badgeVariant === 'blue'
-      ? 'bg-sky-50 text-sky-700 ring-1 ring-sky-200'
-      : 'bg-neutral-100 text-neutral-700 ring-1 ring-neutral-200';
-
-  const handleAdd = () => {
-    if (!onAddToCart || isSoldOut) return;
-    onAddToCart(id, qty);
-    setQty(1);
-  };
+  const badgePres = resolveBadgePresentation(badgeVariant, badgeText);
 
   return (
-    <article className="group bg-white rounded-2xl overflow-hidden border border-neutral-200/70 shadow-[0_2px_12px_rgba(0,0,0,0.04)] hover:shadow-[0_10px_28px_rgba(0,0,0,0.09)] hover:border-neutral-300/80 transition-all duration-200 flex flex-col h-full">
-      {/* IMAGEN 1:1 LIMPIA ENMARCADA (en modo campaña activo puede mostrar moñete de descuento) */}
+    <article className="group bg-white rounded-2xl overflow-hidden border border-neutral-200/75 shadow-[0_2px_12px_rgba(0,0,0,0.04)] hover:shadow-[0_10px_28px_rgba(0,0,0,0.09)] hover:border-neutral-300/80 transition-all duration-200 flex flex-col h-full">
+      {/* IMAGEN 1:1 LIMPIA CON SELLO, BADGE Y CINTA DE AHORRO */}
       <Link href={productUrl} className="block p-2.5 pb-0">
         <div className="relative aspect-square rounded-xl bg-white overflow-hidden flex items-center justify-center">
           <AppImage
@@ -92,102 +72,84 @@ const ProductCard = ({
             alt={alt}
             className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-500 ease-out"
           />
+
+          {/* Arriba izquierda: sello animado de campaña */}
           {hasActiveCampaign && campaign.showProductSeal && discountPercent >= 5 && (
             <div className="absolute top-1.5 left-1.5 z-10">
               <CampaignDiscountSeal discountPercent={discountPercent} size="sm" />
             </div>
           )}
+
+          {/* Arriba derecha: badge personalizado o alerta de stock */}
+          <div className="absolute top-1.5 right-1.5 z-10 flex flex-col items-end gap-1">
+            {isSoldOut ? (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[9px] sm:text-[10px] font-extrabold rounded-full uppercase tracking-wide bg-neutral-900/85 text-white">
+                Agotado
+              </span>
+            ) : badgeText ? (
+              <span
+                className={`inline-flex items-center px-2 py-0.5 text-[9px] sm:text-[10px] font-extrabold rounded-full uppercase tracking-wide shadow-xs ${badgePres.className}`}
+                style={badgePres.style}
+              >
+                {badgeText}
+              </span>
+            ) : isLowStock ? (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[9px] sm:text-[10px] font-extrabold rounded-full uppercase tracking-wide bg-red-600 text-white shadow-xs">
+                <Icon name="ExclamationTriangleIcon" size={10} variant="solid" />
+                Últimas {safeStock}
+              </span>
+            ) : null}
+          </div>
+
+          {/* Abajo izquierda: cinta negra compacta de ahorro (si tiene descuento real) */}
+          {!isSoldOut && savingsAmount > 0 && (
+            <div className="absolute bottom-1.5 left-1.5 z-10">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-neutral-950/90 text-white text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wide shadow-sm">
+                <Tag className="w-2.5 h-2.5 flex-shrink-0" aria-hidden="true" />
+                <span>Ahorrás $U {savingsAmount.toLocaleString('es-UY')}</span>
+              </span>
+            </div>
+          )}
         </div>
       </Link>
 
-      {/* CONTENIDO CENTRADO Y AIREADO */}
-      <div className="px-3.5 pt-3 pb-3.5 sm:px-4 sm:pb-4 flex flex-col flex-1 text-center">
-        {/* Chips comerciales arriba del título */}
-        <div className="flex flex-wrap items-center justify-center gap-1.5 min-h-[20px] mb-1.5">
-          {badgeText && !isSoldOut && (
-            <span
-              className={`inline-flex items-center px-2 py-0.5 text-[10px] font-bold rounded-full uppercase tracking-wide ${badgeClasses}`}
-            >
-              {badgeText}
-            </span>
-          )}
-
-          {isSoldOut && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-full uppercase tracking-wide bg-neutral-100 text-neutral-600 ring-1 ring-neutral-200">
-              <Icon name="XCircleIcon" size={11} variant="solid" />
-              Agotado
-            </span>
-          )}
-
-          {isLowStock && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-full uppercase tracking-wide bg-red-50 text-red-700 ring-1 ring-red-200">
-              <Icon name="ExclamationTriangleIcon" size={11} variant="solid" />
-              Últimas {safeStock}
-            </span>
-          )}
-        </div>
-
-        {/* Título limpio */}
+      {/* CONTENIDO ULTRA LIMPIO: NOMBRE + PRECIO/TACHADO + BOTÓN "LO QUIERO" */}
+      <div className="px-3 pt-3 pb-3.5 sm:px-4 sm:pb-4 flex flex-col flex-1 text-center">
         <Link href={productUrl} className="block mb-2">
-          <h3 className="text-sm sm:text-[15px] font-heading font-extrabold text-neutral-900 group-hover:text-red-600 transition-colors leading-snug line-clamp-2 min-h-[38px] flex items-center justify-center">
+          <h3 className="text-[13px] sm:text-[15px] font-heading font-extrabold text-neutral-900 group-hover:text-red-600 transition-colors leading-snug line-clamp-2 min-h-[36px] flex items-center justify-center">
             {name}
           </h3>
         </Link>
 
-        {/* Precio de lista + precio Mercado Pago + línea de transferencia */}
-        <div className="mt-auto space-y-2.5">
-          <PriceBreakdown tiers={tiers} variant="card" />
+        <div className="mt-auto space-y-3">
+          {/* Precio principal + Precio tachado en una sola línea */}
+          <div className="flex flex-wrap items-baseline justify-center gap-x-2 gap-y-0.5 leading-none">
+            <span className="text-base sm:text-lg font-mono font-black text-red-600 tracking-tight whitespace-nowrap">
+              $U {mainPrice.toLocaleString('es-UY')}
+            </span>
+            {listPrice !== null && (
+              <span className="text-xs sm:text-[13px] font-mono text-neutral-400 line-through whitespace-nowrap">
+                $U {listPrice.toLocaleString('es-UY')}
+              </span>
+            )}
+          </div>
 
-          {/* Barra inferior: Stepper [- 1 +] + botón AGREGAR */}
+          {/* Botón único de ancho completo: "Lo quiero" → directo a la ficha */}
           {isSoldOut ? (
             <button
               type="button"
               disabled
               aria-disabled="true"
-              className="w-full h-9 px-3 bg-neutral-100 text-neutral-400 text-xs font-bold rounded-xl uppercase tracking-wider flex items-center justify-center cursor-not-allowed"
+              className="w-full h-10 px-3 bg-neutral-100 text-neutral-400 text-xs font-bold rounded-xl uppercase tracking-wider flex items-center justify-center cursor-not-allowed"
             >
               Sin stock
             </button>
-          ) : onAddToCart ? (
-            <div className="flex items-center gap-1.5">
-              <div className="inline-flex items-center h-9 rounded-xl border border-neutral-200 bg-neutral-50 px-0.5 flex-shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setQty((q) => Math.max(1, q - 1))}
-                  disabled={qty <= 1}
-                  aria-label="Restar cantidad"
-                  className="w-6 h-full flex items-center justify-center text-neutral-500 hover:text-neutral-900 disabled:opacity-30 transition-colors"
-                >
-                  <Minus className="w-3 h-3" />
-                </button>
-                <span className="w-5 text-center text-xs font-bold text-neutral-900 tabular-nums">
-                  {qty}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setQty((q) => Math.min(safeStock, q + 1))}
-                  disabled={qty >= safeStock}
-                  aria-label="Sumar cantidad"
-                  className="w-6 h-full flex items-center justify-center text-neutral-500 hover:text-neutral-900 disabled:opacity-30 transition-colors"
-                >
-                  <Plus className="w-3 h-3" />
-                </button>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleAdd}
-                className={`flex-1 h-9 px-2.5 active:scale-[0.98] text-[11px] sm:text-xs font-extrabold rounded-xl uppercase tracking-wider transition-all shadow-sm ${campaignPreset.ctaClass}`}
-              >
-                Agregar
-              </button>
-            </div>
           ) : (
             <Link
               href={productUrl}
-              className={`w-full h-9 px-3 text-xs font-extrabold rounded-xl uppercase tracking-wider transition-colors flex items-center justify-center ${campaignPreset.ctaClass}`}
+              className={`w-full h-10 px-3 active:scale-[0.98] text-xs sm:text-[13px] font-extrabold rounded-xl tracking-wide transition-all shadow-sm flex items-center justify-center ${campaignPreset.ctaClass}`}
             >
-              Ver kit
+              Lo quiero
             </Link>
           )}
         </div>
