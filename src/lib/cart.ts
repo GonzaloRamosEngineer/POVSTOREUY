@@ -46,12 +46,12 @@ function normalizeCartItem(raw: any): CartItem | null {
   const id = String(raw.id || '').trim();
   const name = String(raw.name || '').trim();
   const image = String(raw.image || '').trim();
-  const alt = String(raw.alt || '').trim();
+  const alt = String(raw.alt || name || '').trim();
 
   const price = Number(raw.price ?? 0);
   const quantity = Number(raw.quantity ?? 0);
 
-  if (!id || !name || !image || !alt) return null;
+  if (!id || !name) return null;
   if (!Number.isFinite(price) || !Number.isFinite(quantity) || quantity <= 0) return null;
 
   const normalized: CartItem = {
@@ -107,6 +107,7 @@ export function clearCart() {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.removeItem(CART_KEY);
+    window.dispatchEvent(new Event('cart-updated'));
   } catch {
     // localStorage bloqueado o inaccesible
   }

@@ -724,6 +724,7 @@ const [loading, setLoading] = useState(mode === 'edit');
 const [saving, setSaving] = useState(false);
 const [errorMsg, setErrorMsg] = useState('');
 const [allProducts, setAllProducts] = useState<SimpleProduct[]>([]);
+const [activeTab, setActiveTab] = useState<'essential' | 'packs' | 'extras'>('essential');
 
 const [form, setForm] = useState<ProductPayload>({
     name: '',
@@ -1191,39 +1192,182 @@ if (loading) {
     );
 }
 
+const packsCount = (form.packs || []).length;
+const displayCardPrice = Number(form.card_price || form.price || 0);
+const displayCashPrice =
+    form.cash_price != null && Number(form.cash_price) > 0 && Number(form.cash_price) < displayCardPrice
+        ? Number(form.cash_price)
+        : null;
+
+const checklist = [
+    { ok: form.name.trim().length > 0, label: 'Nombre cargado', hint: 'Obligatorio' },
+    { ok: Boolean(form.image_url), label: 'Foto principal', hint: 'Recomendada para la tienda' },
+    {
+        ok: displayCardPrice > 0 && (form.stock_count > 0 || packsCount > 0),
+        label: 'Precio y stock > 0',
+        hint: 'Necesario para poder comprarlo',
+    },
+    {
+        ok: form.is_active,
+        label: 'Estado Publicado activo',
+        hint: form.is_active ? 'Visible en la tienda' : 'Actualmente pausado',
+    },
+];
+
 return (
-    <div className="max-w-5xl mx-auto pb-24 space-y-4 px-4 sm:px-6 lg:px-8">
-    <div className="sticky top-0 bg-[#F9F9F9]/95 backdrop-blur z-20 py-4 border-b flex justify-between items-center mb-4">
-        <div>
-        <h1 className="text-xl font-black text-gray-900 uppercase tracking-tight">
-            {mode === 'create' ? 'Crear Producto' : 'Editar Producto'}
-        </h1>
+    <div className="w-full pb-20 space-y-5">
+    {/* Top bar sticky */}
+    <div className="sticky top-0 bg-white/95 backdrop-blur z-20 px-5 py-3.5 rounded-2xl border border-neutral-200/80 shadow-sm flex flex-wrap justify-between items-center gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+            <Link
+                href="/admin-dashboard/inventory"
+                className="p-2 rounded-xl border border-neutral-200 text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 transition-colors"
+                title="Volver al inventario"
+            >
+                <Icon name="ArrowLeftIcon" size={16} />
+            </Link>
+            <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                    <h1 className="text-base sm:text-lg font-heading font-bold text-neutral-900 truncate">
+                        {form.name.trim() || (mode === 'create' ? 'Nuevo producto' : 'Editar producto')}
+                    </h1>
+                    <span
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                            form.is_active
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : 'bg-neutral-100 text-neutral-600 border border-neutral-200'
+                        }`}
+                    >
+                        <span className={`w-1.5 h-1.5 rounded-full ${form.is_active ? 'bg-emerald-500' : 'bg-neutral-400'}`} />
+                        {form.is_active ? 'Publicado' : 'Pausado'}
+                    </span>
+                </div>
+                <p className="text-xs text-neutral-500">
+                    {mode === 'create'
+                        ? 'Completá la pestaña Esencial y guardá. Lo demás es opcional.'
+                        : 'Editá solo lo que necesites y guardá los cambios.'}
+                </p>
+            </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2">
         <Link
             href="/admin-dashboard/inventory"
-            className="px-3 py-1.5 border border-gray-300 rounded-md hover:bg-gray-100 text-xs font-bold transition-colors"
+            className="px-3.5 py-2 border border-neutral-200 rounded-xl hover:bg-neutral-100 text-xs font-semibold text-neutral-700 transition-colors"
         >
             Cancelar
         </Link>
         <button
             onClick={onSubmit}
             disabled={saving}
-            className="px-4 py-1.5 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 text-xs font-bold shadow-md transition-colors"
+            className="px-4 py-2 bg-neutral-900 text-white rounded-xl hover:bg-neutral-800 disabled:opacity-50 text-xs font-semibold shadow-sm transition-colors inline-flex items-center gap-1.5"
             type="button"
         >
-            {saving ? 'Guardando...' : 'Guardar Producto'}
+            {saving ? 'Guardando...' : 'Guardar producto'}
         </button>
         </div>
     </div>
 
     {errorMsg && (
-        <div className="bg-red-50 text-red-600 p-4 rounded-md border border-red-200 text-sm font-medium">
+        <div className="bg-red-50 text-red-700 p-4 rounded-xl border border-red-200 text-sm font-medium">
         {errorMsg}
         </div>
     )}
 
-    <div className="flex flex-col gap-4">
+    {/* Layout de 2 columnas: Principal (Tabs) + Lateral Sticky (Publicación y Preview) */}
+    <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+      <div className="xl:col-span-8 space-y-4">
+        {/* Navegación por 3 pestañas claras */}
+        <div className="bg-white rounded-2xl border border-neutral-200/80 p-1.5 shadow-sm grid grid-cols-3 gap-1.5">
+            <button
+                type="button"
+                onClick={() => setActiveTab('essential')}
+                className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-2 ${
+                    activeTab === 'essential'
+                        ? 'bg-neutral-900 text-white shadow-sm'
+                        : 'text-neutral-600 hover:bg-neutral-100'
+                }`}
+            >
+                <span>1. Esencial</span>
+            </button>
+            <button
+                type="button"
+                onClick={() => setActiveTab('packs')}
+                className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-2 ${
+                    activeTab === 'packs'
+                        ? 'bg-neutral-900 text-white shadow-sm'
+                        : 'text-neutral-600 hover:bg-neutral-100'
+                }`}
+            >
+                <span>2. Kits / Packs</span>
+                <span
+                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                        activeTab === 'packs' ? 'bg-white/20 text-white' : 'bg-neutral-100 text-neutral-600'
+                    }`}
+                >
+                    {packsCount}
+                </span>
+            </button>
+            <button
+                type="button"
+                onClick={() => setActiveTab('extras')}
+                className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-2 ${
+                    activeTab === 'extras'
+                        ? 'bg-neutral-900 text-white shadow-sm'
+                        : 'text-neutral-600 hover:bg-neutral-100'
+                }`}
+            >
+                <span>3. Ficha y Extras</span>
+            </button>
+        </div>
+
+        {/* === TAB 1: ESENCIAL === */}
+        <div className={activeTab === 'essential' ? 'space-y-4' : 'hidden'}>
+        {/* Selector rápido de tipo de producto */}
+        <div className="bg-white rounded-2xl border border-neutral-200/80 p-5 shadow-sm space-y-3">
+            <div>
+                <h2 className="text-sm font-heading font-bold text-neutral-900">
+                    ¿Qué tipo de producto estás cargando?
+                </h2>
+                <p className="text-xs text-neutral-500">
+                    Elegilo para acomodar automáticamente dónde aparece en la tienda.
+                </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                    type="button"
+                    onClick={() => setForm((s) => ({ ...s, is_accessory: true }))}
+                    className={`text-left p-3.5 rounded-xl border-2 transition-all ${
+                        form.is_accessory
+                            ? 'border-neutral-900 bg-neutral-50 shadow-sm'
+                            : 'border-neutral-200 hover:border-neutral-300'
+                    }`}
+                >
+                    <div className="font-semibold text-sm text-neutral-900">
+                        🎧 Accesorio o producto simple
+                    </div>
+                    <p className="text-xs text-neutral-500 mt-0.5">
+                        Se vende por unidad en /accessories y "Completá tu kit". No necesita Packs.
+                    </p>
+                </button>
+                <button
+                    type="button"
+                    onClick={() => setForm((s) => ({ ...s, is_accessory: false }))}
+                    className={`text-left p-3.5 rounded-xl border-2 transition-all ${
+                        !form.is_accessory
+                            ? 'border-neutral-900 bg-neutral-50 shadow-sm'
+                            : 'border-neutral-200 hover:border-neutral-300'
+                    }`}
+                >
+                    <div className="font-semibold text-sm text-neutral-900">
+                        📷 Cámara principal / Con Kits
+                    </div>
+                    <p className="text-xs text-neutral-500 mt-0.5">
+                        Producto principal (ej. C200, C100+) al que podés armarle Kits en la pestaña 2.
+                    </p>
+                </button>
+            </div>
+        </div>
+
         {/* 1. MULTIMEDIA */}
         <FormAccordion title="Multimedia Principal" icon="📸" defaultOpen={true}>
         <p className="text-xs text-gray-500 mb-4 -mt-2">
@@ -1361,54 +1505,54 @@ return (
             />
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 bg-gray-50 p-4 rounded-xl border border-gray-100">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 items-end bg-neutral-50 p-4 rounded-xl border border-neutral-200/70">
             <div>
-                <label className="block text-[10px] font-bold uppercase text-gray-500 mb-1">Precio Base ($U)</label>
+                <label className="block text-[10px] font-bold uppercase text-neutral-500 mb-1.5 whitespace-nowrap">Precio Base ($U)</label>
                 <input
                 type="number"
                 value={form.price}
                 onChange={(e) => setForm((s) => ({ ...s, price: Number(e.target.value) }))}
-                className="w-full p-2 border border-blue-200 rounded-md font-black text-blue-700 text-sm focus:ring-2 outline-none"
+                className="w-full h-10 px-3 border border-blue-200 rounded-lg font-bold text-blue-700 bg-white text-sm font-mono focus:ring-2 focus:ring-blue-500/20 outline-none"
                 />
             </div>
             <div>
-                <label className="block text-[10px] font-bold uppercase text-gray-500 mb-1">Precio Tachado ($U)</label>
+                <label className="block text-[10px] font-bold uppercase text-neutral-500 mb-1.5 whitespace-nowrap">Tachado ($U)</label>
                 <input
                 type="number"
                 value={form.original_price || ''}
                 onChange={(e) =>
                     setForm((s) => ({ ...s, original_price: e.target.value ? Number(e.target.value) : null }))
                 }
-                className="w-full p-2 border rounded-md text-sm text-gray-500"
+                className="w-full h-10 px-3 border border-neutral-200 rounded-lg bg-white text-sm font-mono text-neutral-600 focus:ring-2 focus:ring-neutral-900/10 outline-none"
                 placeholder="Opcional"
                 />
             </div>
             <div>
-                <label className="block text-[10px] font-bold uppercase text-green-600 mb-1">Precio Transf. ($U)</label>
+                <label className="block text-[10px] font-bold uppercase text-emerald-700 mb-1.5 whitespace-nowrap">Transf. ($U)</label>
                 <input
                 type="number"
                 value={form.cash_price || ''}
                 onChange={(e) =>
                     setForm((s) => ({ ...s, cash_price: e.target.value ? Number(e.target.value) : null }))
                 }
-                className="w-full p-2 border border-green-300 rounded-md font-black text-green-700 bg-green-50 text-sm focus:ring-2 ring-green-500 outline-none"
+                className="w-full h-10 px-3 border border-emerald-300 rounded-lg font-bold text-emerald-800 bg-emerald-50/70 text-sm font-mono focus:ring-2 focus:ring-emerald-500/20 outline-none"
                 placeholder="Opcional"
                 />
             </div>
             <div>
-                <label className="block text-[10px] font-bold uppercase text-gray-500 mb-1">Precio Tarjeta ($U)</label>
+                <label className="block text-[10px] font-bold uppercase text-neutral-600 mb-1.5 whitespace-nowrap">Tarjeta ($U)</label>
                 <input
                 type="number"
                 value={form.card_price || ''}
                 onChange={(e) =>
                     setForm((s) => ({ ...s, card_price: e.target.value ? Number(e.target.value) : null }))
                 }
-                className="w-full p-2 border border-gray-300 rounded-md font-black text-gray-800 text-sm focus:ring-2 outline-none"
+                className="w-full h-10 px-3 border border-neutral-300 rounded-lg font-bold text-neutral-900 bg-white text-sm font-mono focus:ring-2 focus:ring-neutral-900/10 outline-none"
                 placeholder="Opcional"
                 />
             </div>
             <div>
-                <label className="block text-[10px] font-bold uppercase text-gray-400 mb-1">
+                <label className="block text-[10px] font-bold uppercase text-neutral-500 mb-1.5 whitespace-nowrap">
                 Stock Total
                 </label>
                 <input
@@ -1416,13 +1560,22 @@ return (
                 min={0}
                 value={form.stock_count}
                 onChange={(e) => setForm((s) => ({ ...s, stock_count: Math.max(0, Number(e.target.value) || 0) }))}
-                className="w-full p-2 border rounded-md bg-white text-sm font-mono"
+                className="w-full h-10 px-3 border border-neutral-200 rounded-lg bg-white text-sm font-mono font-bold text-neutral-900 focus:ring-2 focus:ring-neutral-900/10 outline-none"
                 />
             </div>
             </div>
         </div>
         </FormAccordion>
+        </div>
 
+        {/* === TAB 2: PACKS / KITS === */}
+        <div className={activeTab === 'packs' ? 'space-y-4' : 'hidden'}>
+        <div className="bg-white rounded-2xl border border-neutral-200/80 p-4 shadow-sm flex items-start gap-3">
+            <Icon name="InformationCircleIcon" size={18} className="text-neutral-500 mt-0.5 flex-shrink-0" />
+            <p className="text-xs text-neutral-600 leading-relaxed">
+                Los <strong>Kits / Packs</strong> son las opciones que el cliente elige dentro de la página de una cámara (por ejemplo: <em>Solo Cámara</em>, <em>Kit Starter</em>, <em>Kit Creator</em>). Para un accesorio simple podés dejar esta pestaña vacía.
+            </p>
+        </div>
         {/* 3. PACKS CONFIGURABLES CON SUS PROPIOS PRECIOS */}
         <FormAccordion title="Packs y Kits Especiales" icon="📦" defaultOpen={true}>
         <div className="space-y-6">
@@ -1737,7 +1890,16 @@ return (
             <Icon name="PlusIcon" size={16} /> Agregar Nuevo Pack
         </button>
         </FormAccordion>
+        </div>
 
+        {/* === TAB 3: FICHA Y EXTRAS (OPCIONAL) === */}
+        <div className={activeTab === 'extras' ? 'space-y-4' : 'hidden'}>
+        <div className="bg-white rounded-2xl border border-neutral-200/80 p-4 shadow-sm flex items-start gap-3">
+            <Icon name="SparklesIcon" size={18} className="text-neutral-500 mt-0.5 flex-shrink-0" />
+            <p className="text-xs text-neutral-600 leading-relaxed">
+                Todo lo de esta pestaña es <strong>100% opcional</strong>: sirve para enriquecer la ficha del producto con colores, tabla de especificaciones, historia visual, reseñas y preguntas frecuentes.
+            </p>
+        </div>
         {/* 4. VARIANTES DE COLOR */}
         <FormAccordion title="Variantes de Color" icon="🎨">
         <div className="flex flex-wrap sm:flex-nowrap items-end gap-3 mb-6 p-4 bg-gray-50 rounded-xl border border-gray-100">
@@ -2113,51 +2275,135 @@ return (
             />
         </div>
         </FormAccordion>
-
-        {/* 10. ESTADO DE PUBLICACIÓN */}
-        <FormAccordion title="Estado de Publicación" icon={<Icon name="CheckBadgeIcon" size={18} />} isDark={true} defaultOpen={true}>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <label className="flex items-center gap-3 cursor-pointer border border-gray-700 bg-gray-800 px-4 py-3 rounded-xl hover:bg-gray-700 transition-colors shadow-sm">
-            <input
-                type="checkbox"
-                checked={form.is_active}
-                onChange={(e) => setForm((s) => ({ ...s, is_active: e.target.checked }))}
-                className="w-5 h-5 rounded text-green-500 bg-gray-900 border-gray-600 focus:ring-green-500 flex-shrink-0"
-            />
-            <span className="text-sm font-bold text-gray-200">🟢 Publicado</span>
-            </label>
-
-            <label className="flex items-center gap-3 cursor-pointer border border-gray-700 bg-gray-800 px-4 py-3 rounded-xl hover:bg-gray-700 transition-colors shadow-sm">
-            <input
-                type="checkbox"
-                checked={form.show_on_home}
-                onChange={(e) => setForm((s) => ({ ...s, show_on_home: e.target.checked }))}
-                className="w-5 h-5 rounded text-blue-500 bg-gray-900 border-gray-600 focus:ring-blue-500 flex-shrink-0"
-            />
-            <span className="text-sm font-bold text-gray-200">🏠 Home</span>
-            </label>
-
-            <label className="flex items-center gap-3 cursor-pointer border border-gray-700 bg-gray-800 px-4 py-3 rounded-xl hover:bg-gray-700 transition-colors shadow-sm">
-            <input
-                type="checkbox"
-                checked={form.is_accessory}
-                onChange={(e) => setForm((s) => ({ ...s, is_accessory: e.target.checked }))}
-                className="w-5 h-5 rounded text-blue-400 bg-gray-900 border-gray-600 focus:ring-blue-500 flex-shrink-0"
-            />
-            <span className="text-sm font-bold text-gray-200">🎧 Accesorio</span>
-            </label>
-
-            <label className="flex items-center gap-3 cursor-pointer border border-gray-700 bg-gray-800 px-4 py-3 rounded-xl hover:bg-gray-700 transition-colors shadow-sm">
-            <input
-                type="checkbox"
-                checked={form.is_outlet}
-                onChange={(e) => setForm((s) => ({ ...s, is_outlet: e.target.checked }))}
-                className="w-5 h-5 rounded text-red-500 bg-gray-900 border-gray-600 focus:ring-red-500 flex-shrink-0"
-            />
-            <span className="text-sm font-bold text-gray-200">🔥 Outlet</span>
-            </label>
         </div>
-        </FormAccordion>
+      </div>
+
+      {/* === COLUMNA LATERAL STICKY: PUBLICACIÓN, CHECKLIST Y PREVIEW === */}
+      <aside className="xl:col-span-4 space-y-4 xl:sticky xl:top-24">
+        {/* 1. Visibilidad clara */}
+        <div className="bg-white rounded-2xl border border-neutral-200/80 shadow-sm p-5 space-y-3.5">
+            <div>
+                <h2 className="text-sm font-heading font-bold text-neutral-900">
+                    Publicación y visibilidad
+                </h2>
+                <p className="text-xs text-neutral-500">
+                    Elegí si está activo y en qué secciones aparece.
+                </p>
+            </div>
+
+            <div className="space-y-2.5">
+                <label className="flex items-start gap-3 p-3 rounded-xl border border-neutral-200 hover:bg-neutral-50 cursor-pointer transition-colors">
+                    <input
+                        type="checkbox"
+                        checked={form.is_active}
+                        onChange={(e) => setForm((s) => ({ ...s, is_active: e.target.checked }))}
+                        className="mt-0.5 w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500"
+                    />
+                    <div className="text-xs">
+                        <span className="font-bold text-neutral-900 block">🟢 Publicado</span>
+                        <span className="text-neutral-500">Visible y disponible para comprar en la tienda.</span>
+                    </div>
+                </label>
+
+                <label className="flex items-start gap-3 p-3 rounded-xl border border-neutral-200 hover:bg-neutral-50 cursor-pointer transition-colors">
+                    <input
+                        type="checkbox"
+                        checked={form.show_on_home}
+                        onChange={(e) => setForm((s) => ({ ...s, show_on_home: e.target.checked }))}
+                        className="mt-0.5 w-4 h-4 rounded text-neutral-900 focus:ring-neutral-900"
+                    />
+                    <div className="text-xs">
+                        <span className="font-bold text-neutral-900 block">🏠 Mostrar en Home</span>
+                        <span className="text-neutral-500">Aparece destacado en la portada principal.</span>
+                    </div>
+                </label>
+
+                <label className="flex items-start gap-3 p-3 rounded-xl border border-neutral-200 hover:bg-neutral-50 cursor-pointer transition-colors">
+                    <input
+                        type="checkbox"
+                        checked={form.is_accessory}
+                        onChange={(e) => setForm((s) => ({ ...s, is_accessory: e.target.checked }))}
+                        className="mt-0.5 w-4 h-4 rounded text-sky-600 focus:ring-sky-500"
+                    />
+                    <div className="text-xs">
+                        <span className="font-bold text-neutral-900 block">🎧 Es Accesorio</span>
+                        <span className="text-neutral-500">Sale en /accessories y en "Completá tu kit".</span>
+                    </div>
+                </label>
+
+                <label className="flex items-start gap-3 p-3 rounded-xl border border-neutral-200 hover:bg-neutral-50 cursor-pointer transition-colors">
+                    <input
+                        type="checkbox"
+                        checked={form.is_outlet}
+                        onChange={(e) => setForm((s) => ({ ...s, is_outlet: e.target.checked }))}
+                        className="mt-0.5 w-4 h-4 rounded text-red-600 focus:ring-red-500"
+                    />
+                    <div className="text-xs">
+                        <span className="font-bold text-neutral-900 block">🔥 Outlet / Liquidación</span>
+                        <span className="text-neutral-500">Aparece en la franja especial de Outlet.</span>
+                    </div>
+                </label>
+            </div>
+        </div>
+
+        {/* 2. Checklist automático en tiempo real */}
+        <div className="bg-white rounded-2xl border border-neutral-200/80 shadow-sm p-5 space-y-3">
+            <h2 className="text-sm font-heading font-bold text-neutral-900">
+                Checklist para vender
+            </h2>
+            <ul className="space-y-2.5">
+                {checklist.map((item) => (
+                    <li key={item.label} className="flex items-start gap-2.5 text-xs">
+                        <span
+                            className={`mt-0.5 w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold flex-shrink-0 ${
+                                item.ok
+                                    ? 'bg-emerald-100 text-emerald-700'
+                                    : 'bg-amber-100 text-amber-700'
+                            }`}
+                        >
+                            {item.ok ? '✓' : '!'}
+                        </span>
+                        <div className="min-w-0 leading-snug">
+                            <p className={item.ok ? 'text-neutral-900 font-semibold' : 'text-amber-800 font-semibold'}>
+                                {item.label}
+                            </p>
+                            <p className="text-[11px] text-neutral-400">{item.hint}</p>
+                        </div>
+                    </li>
+                ))}
+            </ul>
+        </div>
+
+        {/* 3. Vista rápida de tarjeta */}
+        <div className="bg-white rounded-2xl border border-neutral-200/80 shadow-sm p-5 space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
+                Vista rápida en tienda
+            </p>
+            <div className="rounded-xl border border-neutral-200 p-3 flex items-center gap-3 bg-neutral-50/50">
+                <div className="w-16 h-16 rounded-lg bg-white border border-neutral-200 overflow-hidden flex items-center justify-center flex-shrink-0">
+                    {form.image_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={form.image_url} alt={form.name || 'Preview'} className="w-full h-full object-contain p-1" />
+                    ) : (
+                        <Icon name="PhotoIcon" size={22} className="text-neutral-300" />
+                    )}
+                </div>
+                <div className="min-w-0 flex-1">
+                    <p className="text-sm font-bold text-neutral-900 truncate">
+                        {form.name.trim() || 'Nombre del producto'}
+                    </p>
+                    <p className="text-base font-mono font-extrabold text-neutral-900 mt-0.5">
+                        $U {displayCardPrice.toLocaleString('es-UY')}
+                    </p>
+                    {displayCashPrice && (
+                        <p className="text-[11px] font-semibold text-emerald-700">
+                            Transferencia: $U {displayCashPrice.toLocaleString('es-UY')}
+                        </p>
+                    )}
+                </div>
+            </div>
+        </div>
+      </aside>
     </div>
     </div>
 );

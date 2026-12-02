@@ -1,19 +1,27 @@
 'use client';
 
+import Link from 'next/link';
 import Icon from '@/components/ui/AppIcon';
 
 export type ProductRow = {
   id: string;
+  slug?: string | null;
   name: string;
   model: string;
   price: number;
   original_price: number | null;
+  cash_price?: number | null;
+  card_price?: number | null;
   stock_count: number;
   stock_status: string;
   is_active: boolean;
+  is_accessory?: boolean;
+  show_on_home?: boolean;
+  is_outlet?: boolean;
+  packs_count?: number;
   updated_at: string;
-  image_url: string; 
-  colors?: { name: string; hex: string; stock?: number }[]; 
+  image_url: string;
+  colors?: { name: string; hex: string; stock?: number }[];
 };
 
 export default function ProductTable({
@@ -27,135 +35,229 @@ export default function ProductTable({
 }) {
   if (!products.length) {
     return (
-      <div className="p-12 text-center text-sm text-gray-500 border-2 border-dashed rounded-xl bg-gray-50">
-        <Icon name="ArchiveBoxIcon" size={32} className="mx-auto mb-3 text-gray-300" />
-        No hay productos para mostrar.
+      <div className="p-12 text-center text-sm text-neutral-500 border-2 border-dashed border-neutral-200 rounded-xl bg-neutral-50/70">
+        <Icon name="ArchiveBoxIcon" size={32} className="mx-auto mb-3 text-neutral-300" />
+        No hay productos en esta vista.
       </div>
     );
   }
 
   const money = (n: number) => {
     const rounded = Math.round(n);
-    return `$${rounded.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
+    return `$U ${rounded.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
   };
 
-  const badge = (p: ProductRow) => {
-    if (!p.is_active) return <span className="inline-flex items-center px-2 py-1 rounded-md bg-gray-100 text-gray-500 text-xs font-medium border border-gray-200">Inactivo</span>;
-    if (p.stock_count === 0) return <span className="inline-flex items-center px-2 py-1 rounded-md bg-red-50 text-red-700 text-xs font-bold border border-red-100">Sin Stock</span>;
-    if (p.stock_count <= 5) return <span className="inline-flex items-center px-2 py-1 rounded-md bg-yellow-50 text-yellow-800 text-xs font-medium border border-yellow-100">Bajo Stock</span>;
-    return <span className="inline-flex items-center px-2 py-1 rounded-md bg-green-50 text-green-700 text-xs font-medium border border-green-100">Activo</span>;
+  const statusBadge = (p: ProductRow) => {
+    if (!p.is_active) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-neutral-100 text-neutral-600 text-xs font-semibold border border-neutral-200">
+          <span className="w-1.5 h-1.5 rounded-full bg-neutral-400" />
+          Pausado
+        </span>
+      );
+    }
+    if (p.stock_count === 0) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-red-50 text-red-700 text-xs font-semibold border border-red-200">
+          <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
+          Sin stock
+        </span>
+      );
+    }
+    if (p.stock_count <= 5) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 text-xs font-semibold border border-amber-200">
+          <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+          Bajo stock
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-200">
+        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+        Publicado
+      </span>
+    );
   };
 
   return (
-    <div className="overflow-hidden border border-gray-200 rounded-xl shadow-sm bg-white">
+    <div className="overflow-hidden border border-neutral-200/80 rounded-xl bg-white">
       <div className="overflow-x-auto">
         <table className="min-w-full text-sm text-left">
-          <thead className="bg-gray-50/50 border-b border-gray-200">
+          <thead className="bg-neutral-50 border-b border-neutral-200 text-xs uppercase tracking-wider text-neutral-500">
             <tr>
-              <th className="py-3 px-4 font-semibold text-gray-600 w-16">Img</th>
-              <th className="py-3 px-4 font-semibold text-gray-600">Producto</th>
-              <th className="py-3 px-4 font-semibold text-gray-600 w-64">Stock por Variante</th>
-              <th className="py-3 px-4 font-semibold text-gray-600">Precio</th>
-              <th className="py-3 px-4 font-semibold text-gray-600 text-center">Total</th>
-              <th className="py-3 px-4 font-semibold text-gray-600">Estado</th>
-              <th className="py-3 px-4 font-semibold text-gray-600 text-right">Acciones</th>
+              <th className="py-3 px-4 font-semibold">Producto</th>
+              <th className="py-3 px-4 font-semibold">Dónde aparece</th>
+              <th className="py-3 px-4 font-semibold">Precio</th>
+              <th className="py-3 px-4 font-semibold text-center">Stock</th>
+              <th className="py-3 px-4 font-semibold">Estado</th>
+              <th className="py-3 px-4 font-semibold text-right">Acciones</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-100">
-            {products.map((p) => (
-              <tr key={p.id} className="hover:bg-gray-50/80 transition-colors group">
-                
-                {/* 1. IMAGEN */}
-                <td className="py-3 px-4">
-                  <div className="relative w-12 h-12 rounded-lg overflow-hidden border border-gray-200 bg-white p-0.5">
-                    {p.image_url ? (
-                      <img 
-                        src={p.image_url} 
-                        alt={p.name} 
-                        className="w-full h-full object-contain rounded-md"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center bg-gray-50 text-gray-300">
-                        <Icon name="PhotoIcon" size={16} />
+          <tbody className="divide-y divide-neutral-100">
+            {products.map((p) => {
+              const displayCardPrice = Number(p.card_price || p.price || 0);
+              const displayCashPrice =
+                p.cash_price != null && Number(p.cash_price) > 0 && Number(p.cash_price) < displayCardPrice
+                  ? Number(p.cash_price)
+                  : null;
+              const publicUrl = p.slug ? `/products/${p.slug}` : null;
+
+              return (
+                <tr key={p.id} className="hover:bg-neutral-50/80 transition-colors">
+                  {/* Producto + Foto */}
+                  <td className="py-3.5 px-4">
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => onEdit(p.id)}
+                        className="relative w-12 h-12 rounded-xl overflow-hidden border border-neutral-200 bg-white p-0.5 flex-shrink-0 hover:border-neutral-400 transition-colors"
+                      >
+                        {p.image_url ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={p.image_url}
+                            alt={p.name}
+                            className="w-full h-full object-contain rounded-lg"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex flex-col items-center justify-center bg-amber-50 text-amber-500">
+                            <Icon name="PhotoIcon" size={16} />
+                          </div>
+                        )}
+                      </button>
+
+                      <div className="min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => onEdit(p.id)}
+                          className="font-semibold text-neutral-900 hover:text-red-600 transition-colors text-left truncate block max-w-[240px]"
+                        >
+                          {p.name}
+                        </button>
+                        <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                          {p.model && (
+                            <span className="text-[11px] text-neutral-500 font-mono">
+                              {p.model}
+                            </span>
+                          )}
+                          {!p.image_url && (
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
+                              Sin foto
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </td>
+
+                  {/* Dónde aparece (visibilidad + kits) */}
+                  <td className="py-3.5 px-4">
+                    <div className="flex flex-wrap gap-1.5">
+                      {(p.packs_count ?? 0) > 0 && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-neutral-900 text-white text-[11px] font-semibold">
+                          {p.packs_count} {p.packs_count === 1 ? 'kit' : 'kits'}
+                        </span>
+                      )}
+                      {p.is_accessory && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200 text-[11px] font-semibold">
+                          Accesorios
+                        </span>
+                      )}
+                      {p.show_on_home && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-violet-50 text-violet-700 border border-violet-200 text-[11px] font-semibold">
+                          Home
+                        </span>
+                      )}
+                      {p.is_outlet && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-semibold">
+                          Outlet
+                        </span>
+                      )}
+                      {!p.is_accessory && !p.show_on_home && !p.is_outlet && !(p.packs_count ?? 0) && (
+                        <span className="text-xs text-neutral-400">Solo link directo</span>
+                      )}
+                    </div>
+                  </td>
+
+                  {/* Precio */}
+                  <td className="py-3.5 px-4">
+                    <div className="font-mono font-semibold text-neutral-900">
+                      {money(displayCardPrice)}
+                    </div>
+                    {displayCashPrice && (
+                      <div className="text-[11px] font-mono text-emerald-700">
+                        Transf. {money(displayCashPrice)}
                       </div>
                     )}
-                  </div>
-                </td>
+                  </td>
 
-                {/* 2. PRODUCTO */}
-                <td className="py-3 px-4 align-top">
-                  <div className="font-semibold text-gray-900 mt-1">{p.name}</div>
-                  <div className="text-xs text-gray-500 font-mono">{p.model}</div>
-                </td>
-
-                {/* 3. VARIANTES (VISUALIZACIÓN MEJORADA) */}
-                <td className="py-3 px-4 align-middle">
-                  {p.colors && p.colors.length > 0 ? (
-                    <div className="flex flex-wrap gap-2">
-                      {p.colors.map((c, i) => {
-                        const stock = c.stock || 0;
-                        return (
-                          <div 
-                            key={i} 
-                            className={`
-                              flex items-center gap-2 pl-1 pr-2 py-1 rounded-full border text-xs font-mono
-                              ${stock === 0 ? 'bg-red-50 border-red-100 text-red-600' : 'bg-white border-gray-200 text-gray-600'}
-                            `}
-                            title={c.name}
-                          >
-                            <div 
-                              className="w-3 h-3 rounded-full border border-black/10 shadow-sm" 
-                              style={{ backgroundColor: c.hex }}
-                            />
-                            <span className="font-bold">{stock}</span>
-                          </div>
-                        );
-                      })}
+                  {/* Stock + variantes */}
+                  <td className="py-3.5 px-4 text-center">
+                    <div
+                      className={`text-sm font-mono font-bold ${
+                        p.stock_count === 0 ? 'text-red-600' : 'text-neutral-900'
+                      }`}
+                    >
+                      {p.stock_count}
                     </div>
-                  ) : (
-                    <span className="text-xs text-gray-400 italic">Sin variantes</span>
-                  )}
-                </td>
+                    {p.colors && p.colors.length > 0 && (
+                      <div className="flex items-center justify-center gap-1 mt-1">
+                        {p.colors.map((c, i) => (
+                          <span
+                            key={i}
+                            title={`${c.name}: ${c.stock ?? 0}`}
+                            className="w-3 h-3 rounded-full border border-black/15 inline-block"
+                            style={{ backgroundColor: c.hex }}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </td>
 
-                {/* 4. PRECIO */}
-                <td className="py-3 px-4">
-                  <div className="font-medium text-gray-900">{money(Number(p.price || 0))}</div>
-                </td>
+                  {/* Estado */}
+                  <td className="py-3.5 px-4">{statusBadge(p)}</td>
 
-                {/* 5. STOCK TOTAL */}
-                <td className="py-3 px-4 text-center">
-                  <span className={`text-sm font-bold ${p.stock_count === 0 ? 'text-red-500' : 'text-gray-800'}`}>
-                    {p.stock_count}
-                  </span>
-                </td>
+                  {/* Acciones SIEMPRE visibles */}
+                  <td className="py-3.5 px-4 text-right">
+                    <div className="flex items-center justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => onEdit(p.id)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-neutral-900 hover:bg-neutral-800 text-white rounded-lg text-xs font-semibold transition-colors"
+                      >
+                        <Icon name="PencilIcon" size={13} />
+                        <span>Editar</span>
+                      </button>
 
-                {/* 6. ESTADO */}
-                <td className="py-3 px-4">
-                  {badge(p)}
-                </td>
+                      {publicUrl && p.is_active && (
+                        <Link
+                          href={publicUrl}
+                          target="_blank"
+                          className="p-1.5 bg-white border border-neutral-200 rounded-lg text-neutral-600 hover:text-neutral-900 hover:border-neutral-300 transition-colors"
+                          title="Ver en tienda"
+                        >
+                          <Icon name="ArrowTopRightOnSquareIcon" size={15} />
+                        </Link>
+                      )}
 
-                {/* 7. ACCIONES */}
-                <td className="py-3 px-4 text-right">
-                  <div className="flex items-center justify-end gap-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                    <button
-                      onClick={() => onEdit(p.id)}
-                      className="p-2 bg-white border border-gray-200 rounded-md text-gray-600 hover:text-blue-600 hover:border-blue-300 shadow-sm transition-all"
-                      title="Editar"
-                    >
-                      <Icon name="PencilIcon" size={16} />
-                    </button>
-
-                    <button
-                      onClick={() => onDeactivate(p.id)}
-                      className={`p-2 bg-white border border-gray-200 rounded-md shadow-sm transition-all ${p.is_active ? 'text-gray-600 hover:text-red-600 hover:border-red-300' : 'text-green-600 hover:text-green-700 hover:border-green-300'}`}
-                      title={p.is_active ? "Ocultar producto" : "Publicar producto"}
-                    >
-                      {p.is_active ? <Icon name="ArchiveBoxIcon" size={16} /> : <Icon name="CheckIcon" size={16} />}
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
+                      <button
+                        type="button"
+                        onClick={() => onDeactivate(p.id)}
+                        className={`px-2.5 py-1.5 bg-white border rounded-lg text-xs font-semibold transition-colors ${
+                          p.is_active
+                            ? 'border-neutral-200 text-neutral-600 hover:text-red-600 hover:border-red-200'
+                            : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'
+                        }`}
+                        title={p.is_active ? 'Pausar publicación' : 'Publicar producto'}
+                      >
+                        {p.is_active ? 'Pausar' : 'Activar'}
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

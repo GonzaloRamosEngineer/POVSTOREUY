@@ -339,6 +339,46 @@ const OrderConfirmationInteractive: React.FC = () => {
               total={ui.total}
               transactionId={ui.transactionId}
             />
+
+            {/* Tarjeta de seguimiento sin contraseña */}
+            <div className="rounded-2xl border border-border bg-background p-5 shadow-sm space-y-3 print:hidden">
+              <div className="flex items-start gap-3">
+                <div className="w-9 h-9 rounded-xl bg-neutral-100 flex items-center justify-center flex-shrink-0">
+                  <Icon name="BookmarkIcon" size={18} className="text-neutral-800" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-heading font-bold text-foreground">
+                    Seguí tu pedido cuando quieras
+                  </h3>
+                  <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
+                    No necesitás crear contraseña: con tu pedido{' '}
+                    <span className="font-mono font-semibold text-foreground">{ui.orderNumber}</span>{' '}
+                    y tu email podés ver el estado y el código DAC en cualquier momento.
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (typeof window !== 'undefined' && navigator.clipboard) {
+                      navigator.clipboard.writeText(window.location.href).catch(() => {});
+                    }
+                  }}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-muted/60 hover:bg-muted px-3 py-2 text-xs font-semibold text-foreground transition-colors"
+                >
+                  <Icon name="LinkIcon" size={14} />
+                  <span>Copiar link</span>
+                </button>
+                <Link
+                  href="/seguimiento"
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 px-3 py-2 text-xs font-semibold text-white transition-colors"
+                >
+                  <span>Ir a Seguimiento</span>
+                </Link>
+              </div>
+            </div>
+
             <HelpCard orderNumber={ui.orderNumber} />
           </div>
         </div>
