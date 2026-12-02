@@ -92,20 +92,51 @@ interface ProductInteractiveProps {
   productInitial: ProductData;
   galleryInitial: GalleryImage[];
   addonsDictionary?: any[];
+  initialPackId?: string | null;
+}
+
+function parseInitialPacks(rawPacks: unknown): ProductPack[] {
+  let loaded: unknown = rawPacks || [];
+  if (typeof loaded === 'string') {
+    try {
+      loaded = JSON.parse(loaded);
+    } catch {
+      loaded = [];
+    }
+  }
+  if (!Array.isArray(loaded) || loaded.length === 0) return [];
+  return loaded.map((pack: any) => ({
+    ...pack,
+    cash_price: pack.cash_price ? Number(pack.cash_price) : null,
+    card_price: pack.card_price ? Number(pack.card_price) : null,
+    images: Array.isArray(pack.images) ? pack.images : [],
+    badge: pack.badge || { text: '', variant: 'red' },
+  }));
 }
 
 export default function ProductDetailsInteractive({
   productInitial,
   galleryInitial,
   addonsDictionary = [],
+  initialPackId = null,
 }: ProductInteractiveProps) {
   const searchParams = useSearchParams();
   const supabase = getSupabaseBrowserClient();
   const product = productInitial;
   const { campaign, preset: campaignPreset } = useCampaign();
 
-  const [dbPacks, setDbPacks] = useState<ProductPack[]>([]);
-  const [selectedPack, setSelectedPack] = useState<ProductPack | null>(null);
+  const initialPacks = useMemo(
+    () => parseInitialPacks((productInitial as any)?.packs),
+    [productInitial]
+  );
+
+  const [dbPacks, setDbPacks] = useState<ProductPack[]>(initialPacks);
+  const [selectedPack, setSelectedPack] = useState<ProductPack | null>(() => {
+    if (initialPacks.length === 0) return null;
+    const targetId = initialPackId || searchParams?.get('pack') || null;
+    const matched = targetId ? initialPacks.find((p) => p.id === targetId) : null;
+    return matched || initialPacks[0];
+  });
   const [isAdding, setIsAdding] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [componentsLookup, setComponentsLookup] = useState<Map<string, ProductStockLike>>(
@@ -146,7 +177,22 @@ export default function ProductDetailsInteractive({
 
   const showStickyBar = ctaOutOfView && !footerVisible;
 
+  // Sincroniza el pack seleccionado si cambia el query param ?pack= en el cliente
   useEffect(() => {
+    if (dbPacks.length === 0) return;
+    const urlPackId = searchParams?.get('pack') || initialPackId;
+    if (!urlPackId) return;
+    const matched = dbPacks.find((p) => p.id === urlPackId);
+    if (matched && matched.id !== selectedPack?.id) {
+      setSelectedPack(matched);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, initialPackId, dbPacks]);
+
+  // Fallback solo si productInitial no trajo packs (e.g. uso legacy del componente)
+  useEffect(() => {
+    if (initialPacks.length > 0) return;
+    let active = true;
     async function fetchPacks() {
       const { data } = await supabase
         .from('products')
@@ -154,36 +200,22 @@ export default function ProductDetailsInteractive({
         .eq('id', product.id)
         .single();
 
-      let loadedPacks: any = data?.packs || [];
-
-      if (typeof loadedPacks === 'string') {
-        try {
-          loadedPacks = JSON.parse(loadedPacks);
-        } catch {}
-      }
-
-      if (Array.isArray(loadedPacks) && loadedPacks.length > 0) {
-        const normalizedPacks = loadedPacks.map((pack: any) => ({
-          ...pack,
-          cash_price: pack.cash_price ? Number(pack.cash_price) : null,
-          card_price: pack.card_price ? Number(pack.card_price) : null,
-          images: Array.isArray(pack.images) ? pack.images : [],
-          badge: pack.badge || { text: '', variant: 'red' },
-        }));
-
+      if (!active) return;
+      const normalizedPacks = parseInitialPacks(data?.packs);
+      if (normalizedPacks.length > 0) {
         setDbPacks(normalizedPacks);
-
-        const urlPackId = searchParams?.get('pack');
-        const initialPack = urlPackId
-          ? normalizedPacks.find((p: any) => p.id === urlPackId)
-          : null;
-
-        setSelectedPack(initialPack || normalizedPacks[0]);
+        const urlPackId = searchParams?.get('pack') || initialPackId;
+        const matched = urlPackId ? normalizedPacks.find((p) => p.id === urlPackId) : null;
+        setSelectedPack(matched || normalizedPacks[0]);
       }
     }
 
     fetchPacks();
-  }, [product.id, supabase, searchParams]);
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product.id, supabase, initialPacks.length]);
 
   // Carga lookup de componentes para calcular stock derivado de packs
   useEffect(() => {

@@ -18,6 +18,7 @@ const supabase = createClient(supabaseUrl, supabaseKey);
 
 type Props = {
   params: Promise<{ slug: string }>;
+  searchParams?: Promise<{ pack?: string | string[] }>;
 };
 
 function cleanMarkdown(text: string | null) {
@@ -80,8 +81,12 @@ export async function generateMetadata({ params }: Props) {
   };
 }
 
-export default async function ProductPage({ params }: Props) {
+export default async function ProductPage({ params, searchParams }: Props) {
   const { slug } = await params;
+  const resolvedSearchParams = searchParams ? await searchParams : undefined;
+  const rawPack = resolvedSearchParams?.pack;
+  const initialPackId =
+    typeof rawPack === 'string' ? rawPack : Array.isArray(rawPack) ? rawPack[0] || null : null;
 
   let productQuery = supabase.from('products').select('*');
   if (isUUID(slug)) {
@@ -141,6 +146,7 @@ export default async function ProductPage({ params }: Props) {
               } as any
             }
             galleryInitial={formattedGallery}
+            initialPackId={initialPackId}
           />
         </section>
 
