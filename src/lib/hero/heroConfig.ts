@@ -69,6 +69,8 @@ export interface HomeCampaignConfig {
   showProductSeal: boolean;
   showNavLink: boolean;
   endsAt?: string;
+  showLowStockBadge?: boolean;
+  lowStockThreshold?: number;
 }
 
 export const VALID_CAMPAIGN_PRESETS: CampaignPresetId[] = [
@@ -221,6 +223,8 @@ export const DEFAULT_CAMPAIGN_CONFIG: HomeCampaignConfig = {
   showHeaderBadge: true,
   showProductSeal: true,
   showNavLink: true,
+  showLowStockBadge: true,
+  lowStockThreshold: 5,
 };
 
 export function isCampaignActive(campaign?: HomeCampaignConfig | null): boolean {
@@ -418,22 +422,22 @@ export const HERO_TRUST_ITEMS: HeroTrustItem[] = [
   {
     id: 'shipping',
     title: 'Envío gratis',
-    subtitle: 'Despacho en 24 h, llega en 24\u201148\u00A0h',
+    subtitle: 'Recibila en tu casa sin costo de envío',
   },
   {
     id: 'mercadopago',
-    title: 'Mercado Pago',
-    subtitle: 'Hasta 12 cuotas sin interés',
+    title: 'Hasta 12 cuotas sin interés',
+    subtitle: 'Disfrutalo hoy, pagalo en cuotas',
   },
   {
     id: 'transfer',
-    title: 'Pago por transferencia',
-    subtitle: '5% OFF en tu primera compra',
+    title: 'Ahorrá por transferencia',
+    subtitle: 'Más aventura por menos',
   },
   {
     id: 'whatsapp',
     title: 'Atención por WhatsApp',
-    subtitle: 'Te asesoramos y respondemos\u00A024/7',
+    subtitle: 'Te ayudamos a elegir tu cámara ideal',
   },
 ];
 
@@ -447,7 +451,7 @@ export const DEFAULT_HERO_SLIDE: HeroSlide = {
   showTextOverlay: true,
   title: 'GRABÁ TU VIDA EN POV',
   subtitle: 'Cámaras y kits para capturar cada momento',
-  ctaLabel: 'VER KITS',
+  ctaLabel: 'ENCONTRÁ TU KIT IDEAL',
   ctaHref: '#packs-section',
   overlayOpacity: 0.65,
 };
@@ -727,6 +731,14 @@ function normalizeCampaignConfig(raw: unknown): HomeCampaignConfig {
       ? obj.endsAt.trim()
       : undefined;
 
+  const showLowStockBadge =
+    typeof obj.showLowStockBadge === 'boolean' ? obj.showLowStockBadge : true;
+
+  const rawThreshold = Number(obj.lowStockThreshold);
+  const lowStockThreshold = Number.isFinite(rawThreshold)
+    ? Math.round(Math.min(20, Math.max(1, rawThreshold)))
+    : 5;
+
   return {
     preset,
     badgeText,
@@ -736,6 +748,8 @@ function normalizeCampaignConfig(raw: unknown): HomeCampaignConfig {
     showProductSeal,
     showNavLink,
     ...(endsAt ? { endsAt } : {}),
+    showLowStockBadge,
+    lowStockThreshold,
   };
 }
 

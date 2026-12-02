@@ -188,7 +188,15 @@ export default function ProductTabsSection({
           )}
 
           {activeTab === 'specs' && hasSpecs && (
-            <div>
+            <div className="space-y-4">
+              <div>
+                <h3 className="text-base sm:text-lg font-heading font-extrabold text-neutral-900">
+                  Todo lo que tu cámara puede hacer
+                </h3>
+                <p className="text-xs sm:text-sm text-neutral-500 mt-0.5">
+                  Especificaciones y prestaciones clave para tus grabaciones.
+                </p>
+              </div>
               <TechSpecsTable specs={techSpecs} />
             </div>
           )}

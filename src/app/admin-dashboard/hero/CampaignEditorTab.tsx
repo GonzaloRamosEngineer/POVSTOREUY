@@ -323,6 +323,60 @@ export default function CampaignEditorTab({
           </div>
         </div>
       )}
+
+      {/* CONTROL DE ALERTA "ÚLTIMAS X" (SIEMPRE VISIBLE) */}
+      <div className="bg-white rounded-2xl border border-neutral-200/80 shadow-sm p-5 space-y-4">
+        <div>
+          <h3 className="text-sm font-bold text-neutral-900">
+            Etiqueta de stock bajo (&quot;Últimas X&quot;)
+          </h3>
+          <p className="text-xs text-neutral-500 mt-0.5">
+            Controlá si querés mostrar el cartelito rojo de urgencia en las tarjetas de kits y productos.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+          <label className="flex items-start gap-2.5 p-3.5 rounded-xl bg-neutral-50 border border-neutral-200/80 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={safeCampaign.showLowStockBadge !== false}
+              onChange={(e) => updateField('showLowStockBadge', e.target.checked)}
+              className="mt-0.5 w-4 h-4 rounded border-neutral-300 text-red-600 focus:ring-red-500"
+            />
+            <div>
+              <span className="block text-xs font-bold text-neutral-900">
+                Mostrar alerta &quot;Últimas X&quot;
+              </span>
+              <span className="block text-[11px] text-neutral-500">
+                Destildalo si preferís no mostrar el contador de stock bajo en la tienda.
+              </span>
+            </div>
+          </label>
+
+          <div className={safeCampaign.showLowStockBadge === false ? 'opacity-50 pointer-events-none' : ''}>
+            <label className="block text-xs font-semibold text-neutral-700 mb-1">
+              Mostrar cuando queden igual o menos de:
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                type="number"
+                min={1}
+                max={20}
+                value={safeCampaign.lowStockThreshold ?? 5}
+                onChange={(e) => {
+                  const n = Number(e.target.value);
+                  updateField(
+                    'lowStockThreshold',
+                    Number.isFinite(n) ? Math.min(20, Math.max(1, Math.round(n))) : 5
+                  );
+                }}
+                className="w-24 px-3 py-2 text-sm font-mono font-bold border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
+              />
+              <span className="text-xs text-neutral-500">unidades en stock</span>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

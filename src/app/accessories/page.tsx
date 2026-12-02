@@ -125,8 +125,8 @@ export default function AccessoriesStore() {
                 <span className={`italic ${campaignPreset.accentTextClass}`}>Originales</span>
               </h1>
               <p className="text-xs sm:text-sm text-neutral-500 mt-2 max-w-2xl">
-                Soportes, micrófonos, arneses y memorias compatibles con tu SJCAM. Envío gratis a
-                todo Uruguay desde $U 2.000.
+                Llevá tu experiencia al siguiente nivel — soportes, micrófonos, arneses y memorias
+                compatibles con tu SJCAM.
               </p>
             </div>
 

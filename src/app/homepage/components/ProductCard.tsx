@@ -48,9 +48,14 @@ const ProductCard = ({
 }: ProductCardProps) => {
   const safeStock = Math.max(0, Number.isFinite(stockCount) ? stockCount : 0);
   const isSoldOut = safeStock === 0;
-  const isLowStock = !isSoldOut && safeStock <= 5;
   const [qty, setQty] = useState(1);
   const { campaign, active: hasActiveCampaign, preset: campaignPreset } = useCampaign();
+  const showLowStockBadge = campaign.showLowStockBadge !== false;
+  const lowStockThreshold =
+    typeof campaign.lowStockThreshold === 'number' && campaign.lowStockThreshold >= 1
+      ? campaign.lowStockThreshold
+      : 5;
+  const isLowStock = showLowStockBadge && !isSoldOut && safeStock <= lowStockThreshold;
 
   // Precio principal = Mercado Pago; transferencia como línea secundaria.
   // El ahorro y el sello se calculan contra el principal.

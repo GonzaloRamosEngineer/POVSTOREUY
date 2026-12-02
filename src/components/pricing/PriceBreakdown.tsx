@@ -61,11 +61,10 @@ export default function PriceBreakdown({
         )}
 
         {transferPrice !== null ? (
-          <p className="mt-1.5 flex items-center justify-center gap-1 text-[11px] leading-tight font-semibold text-emerald-700">
+          <p className="mt-1.5 inline-flex items-center justify-center gap-1 text-[11px] leading-none font-semibold text-emerald-700 whitespace-nowrap">
             <Landmark className="w-3 h-3 flex-shrink-0" aria-hidden="true" />
-            <span>
-              <span className="font-mono">$U {fmt(transferPrice)}</span> {msg.transferShort}
-            </span>
+            <span className="font-mono">$U {fmt(transferPrice)}</span>
+            <span>{msg.transferShort}</span>
           </p>
         ) : (
           <div className="h-[16px] mt-1.5" />
@@ -91,11 +90,10 @@ export default function PriceBreakdown({
           </span>
         )}
         {transferPrice !== null && (
-          <p className="mt-1 flex items-center justify-end gap-1 text-[10px] leading-tight font-semibold text-emerald-700">
+          <p className="mt-1 inline-flex items-center justify-end gap-1 text-[10px] leading-none font-semibold text-emerald-700 whitespace-nowrap">
             <Landmark className="w-3 h-3 flex-shrink-0" aria-hidden="true" />
-            <span>
-              <span className="font-mono">$U {fmt(transferPrice)}</span> {msg.transferShort}
-            </span>
+            <span className="font-mono">$U {fmt(transferPrice)}</span>
+            <span>{msg.transferShort}</span>
           </p>
         )}
       </div>

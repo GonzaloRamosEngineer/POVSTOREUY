@@ -115,7 +115,7 @@ export default function ProductDetailsInteractive({
   const searchParams = useSearchParams();
   const supabase = getSupabaseBrowserClient();
   const product = productInitial;
-  const { preset: campaignPreset } = useCampaign();
+  const { campaign, preset: campaignPreset } = useCampaign();
 
   const [dbPacks, setDbPacks] = useState<ProductPack[]>([]);
   const [selectedPack, setSelectedPack] = useState<ProductPack | null>(null);
@@ -450,19 +450,25 @@ export default function ProductDetailsInteractive({
           {dbPacks.length > 0 ? product.name : currentName}
         </h1>
 
-        {currentStock > 5 ? (
+        {currentStock <= 0 ? (
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-neutral-100 text-neutral-600 ring-1 ring-neutral-200">
+            Sin stock
+          </span>
+        ) : campaign.showLowStockBadge !== false &&
+          currentStock <=
+            (typeof campaign.lowStockThreshold === 'number' && campaign.lowStockThreshold >= 1
+              ? campaign.lowStockThreshold
+              : 5) ? (
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-50 text-red-700 ring-1 ring-red-200/80">
+            <Icon name="ExclamationTriangleIcon" size={12} variant="solid" />
+            {currentStock === 1
+              ? '¡Solo queda 1 disponible!'
+              : `¡Solo quedan ${currentStock} disponibles!`}
+          </span>
+        ) : (
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80">
             <CheckCircle2 className="w-3 h-3" />
             En stock
-          </span>
-        ) : currentStock > 0 ? (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-50 text-red-700 ring-1 ring-red-200/80">
-            <Icon name="ExclamationTriangleIcon" size={12} variant="solid" />
-            Últimas {currentStock}
-          </span>
-        ) : (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-neutral-100 text-neutral-600 ring-1 ring-neutral-200">
-            Sin stock
           </span>
         )}
       </div>
@@ -522,6 +528,27 @@ export default function ProductDetailsInteractive({
           <div className="lg:col-span-6 bg-white rounded-2xl border border-neutral-200/80 shadow-[0_2px_14px_rgba(0,0,0,0.04)] p-4 sm:p-6 space-y-5">
             {/* Encabezado desktop */}
             <div className="hidden lg:block">{renderHeaderBlock()}</div>
+
+            {/* CAJA DE PRECIO ÚNICA Y CLARA (visible de una arriba del selector de kits) */}
+            <div className="rounded-2xl bg-neutral-50/90 border border-neutral-200/80 p-4 sm:p-5 space-y-3">
+              {selectedPack && (
+                <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-400 -mb-1">
+                  Precio del {selectedPack.name}
+                </p>
+              )}
+              <PriceBreakdown
+                tiers={currentTiers}
+                variant="detail"
+                showInstallments={true}
+              />
+
+              {/* Promesa del 5% de primera compra cuando el producto no tiene precio diferencial por transferencia */}
+              {currentTiers.transferPrice === null && (
+                <p className="pt-3 border-t border-neutral-200/80 text-xs sm:text-[13px] font-semibold text-emerald-700">
+                  5% OFF por transferencia en tu primera compra
+                </p>
+              )}
+            </div>
 
             {/* SELECTOR DE KITS EN GRILLA 2×2 (solo si el producto tiene packs) */}
             {dbPacks.length > 0 && (
@@ -652,27 +679,6 @@ export default function ProductDetailsInteractive({
               </div>
             )}
 
-            {/* CAJA DE PRECIO ÚNICA Y CLARA */}
-            <div className="rounded-2xl bg-neutral-50/90 border border-neutral-200/80 p-4 sm:p-5 space-y-3">
-              {selectedPack && (
-                <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-400 -mb-1">
-                  Precio del {selectedPack.name}
-                </p>
-              )}
-              <PriceBreakdown
-                tiers={currentTiers}
-                variant="detail"
-                showInstallments={true}
-              />
-
-              {/* Promesa del 5% de primera compra cuando el producto no tiene precio diferencial por transferencia */}
-              {currentTiers.transferPrice === null && (
-                <p className="pt-3 border-t border-neutral-200/80 text-xs sm:text-[13px] font-semibold text-emerald-700">
-                  5% OFF por transferencia en tu primera compra
-                </p>
-              )}
-            </div>
-
             {/* STEPPER + CTA PRINCIPAL EN LÍNEA */}
             <div ref={ctaRef} className="flex items-center gap-2.5 pt-1">
               {currentStock > 0 && (
@@ -719,34 +725,34 @@ export default function ProductDetailsInteractive({
               </button>
             </div>
 
-            {/* 4 MICRO-BENEFICIOS LIMPIOS (estilo TuRación adaptado a POV) */}
+            {/* 4 MICRO-BENEFICIOS DE CONVERSIÓN */}
             <div className="space-y-2 pt-1">
               <div className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-neutral-50 border border-neutral-100 text-xs text-neutral-700">
                 <Truck className={`w-4 h-4 flex-shrink-0 ${campaignPreset.accentTextClass}`} />
                 <span>
-                  <strong className="text-neutral-900">Envío gratis</strong> desde $U 2.000 a todo
-                  Uruguay · Despacho en 24 h
+                  <strong className="text-neutral-900">Envío gratis</strong> · Recibila en tu casa
+                  sin pagar de más
                 </span>
               </div>
               <div className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-neutral-50 border border-neutral-100 text-xs text-neutral-700">
                 <CreditCard className={`w-4 h-4 flex-shrink-0 ${campaignPreset.accentTextClass}`} />
                 <span>
-                  <strong className="text-neutral-900">Pago seguro</strong> · Mercado Pago hasta 12
-                  cuotas o transferencia
+                  <strong className="text-neutral-900">Compra segura</strong> · Pagá con la
+                  tranquilidad de Mercado Pago
                 </span>
               </div>
               <div className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-neutral-50 border border-neutral-100 text-xs text-neutral-700">
                 <ShieldCheck className={`w-4 h-4 flex-shrink-0 ${campaignPreset.accentTextClass}`} />
                 <span>
-                  <strong className="text-neutral-900">Garantía oficial</strong> y cambios sin
-                  vueltas
+                  <strong className="text-neutral-900">Garantía oficial</strong> · Respaldo directo
+                  en Uruguay y cambios sin vueltas
                 </span>
               </div>
               <div className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-neutral-50 border border-neutral-100 text-xs text-neutral-700">
                 <MessageCircle className={`w-4 h-4 flex-shrink-0 ${campaignPreset.accentTextClass}`} />
                 <span>
-                  <strong className="text-neutral-900">Soporte por WhatsApp 24/7</strong> antes y
-                  después de tu compra
+                  <strong className="text-neutral-900">Asesoramiento personalizado</strong> · Te
+                  ayudamos antes y después de tu compra
                 </span>
               </div>
             </div>

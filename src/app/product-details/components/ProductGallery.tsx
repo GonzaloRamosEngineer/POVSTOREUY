@@ -223,9 +223,9 @@ export default function ProductGallery({
           )}
         </div>
 
-        {/* Thumbnails (mobile scrollable + desktop grid) */}
+        {/* Thumbnails solo en desktop (en mobile ya están las flechas + contador + swipe, ganando espacio above-the-fold) */}
         {images.length > 1 && (
-          <div className="flex md:grid md:grid-cols-5 overflow-x-auto md:overflow-visible gap-2.5 pb-1 md:pb-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="hidden md:grid md:grid-cols-5 gap-2.5">
             {images.map((image, index) => (
               <button
                 key={image.id}

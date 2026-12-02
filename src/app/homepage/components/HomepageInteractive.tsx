@@ -490,7 +490,7 @@ const HomepageInteractive = ({
           <div className="pb-6">
             <KitCarouselSection
               title="Completá tu kit"
-              subtitle="Accesorios originales, soportes y memorias compatibles"
+              subtitle="Llevá tu experiencia al siguiente nivel"
               viewAllHref="/accessories"
               items={accessoryItems}
               onAddToCart={handleAddToCart}
