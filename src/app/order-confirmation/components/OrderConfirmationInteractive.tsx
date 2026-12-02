@@ -219,6 +219,31 @@ const OrderConfirmationInteractive: React.FC = () => {
     };
   }, [order, items, urlStatus, m]);
 
+  const [isRetryingPayment, setIsRetryingPayment] = useState(false);
+  const [retryPaymentError, setRetryPaymentError] = useState<string | null>(null);
+
+  const handleRetryMercadoPago = async () => {
+    if (!order?.id) return;
+    setRetryPaymentError(null);
+    setIsRetryingPayment(true);
+    try {
+      const resp = await fetch('/api/mp-preference', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderId: order.id }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      const url = data?.initPoint || data?.sandboxInitPoint;
+      if (!resp.ok || !url) {
+        throw new Error(data?.error || 'No pudimos reabrir el pago en Mercado Pago.');
+      }
+      window.location.href = url;
+    } catch (err: any) {
+      setRetryPaymentError(err?.message || 'Error al conectar con Mercado Pago.');
+      setIsRetryingPayment(false);
+    }
+  };
+
   // Meta Pixel — evento Purchase. Sólo cuando el pago está confirmado
   // (completed) y con el total real de la orden en UYU. Dedup por order.id
   // (localStorage) para no doblar la conversión ante refresh/re-render. El
@@ -338,6 +363,14 @@ const OrderConfirmationInteractive: React.FC = () => {
               status={ui.paymentStatus}
               total={ui.total}
               transactionId={ui.transactionId}
+              canRetryPayment={
+                ui.paymentMethod === 'mercadopago' &&
+                (ui.paymentStatus === 'pending' || ui.paymentStatus === 'failed') &&
+                order.order_status !== 'cancelled'
+              }
+              onRetryPayment={handleRetryMercadoPago}
+              isRetrying={isRetryingPayment}
+              retryError={retryPaymentError}
             />
 
             {/* Tarjeta de seguimiento sin contraseña */}

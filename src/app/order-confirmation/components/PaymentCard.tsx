@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import Icon from '@/components/ui/AppIcon';
 import { formatUYU } from '@/lib/format/currency';
 import { orderTrackingMessages } from '@/messages/orderTrackingMessages';
@@ -15,9 +16,22 @@ type Props = {
   status: string;
   total: number;
   transactionId: string | null;
+  canRetryPayment?: boolean;
+  onRetryPayment?: () => void;
+  isRetrying?: boolean;
+  retryError?: string | null;
 };
 
-export default function PaymentCard({ method, status, total, transactionId }: Props) {
+export default function PaymentCard({
+  method,
+  status,
+  total,
+  transactionId,
+  canRetryPayment = false,
+  onRetryPayment,
+  isRetrying = false,
+  retryError = null,
+}: Props) {
   const m = orderTrackingMessages.payment;
 
   return (
@@ -50,6 +64,40 @@ export default function PaymentCard({ method, status, total, transactionId }: Pr
           <span>{m.transactionId}</span>
           <span className="truncate font-mono text-foreground">{transactionId}</span>
         </p>
+      )}
+
+      {canRetryPayment && onRetryPayment && (
+        <div className="mt-4 space-y-2.5 border-t border-border pt-4 print:hidden">
+          {retryError && (
+            <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700 border border-red-200">
+              {retryError}
+            </p>
+          )}
+          <button
+            type="button"
+            disabled={isRetrying}
+            onClick={onRetryPayment}
+            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 px-4 py-3 text-sm font-semibold text-white transition-colors disabled:opacity-60 disabled:cursor-wait"
+          >
+            {isRetrying ? (
+              <>
+                <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                <span>Abriendo Mercado Pago...</span>
+              </>
+            ) : (
+              <>
+                <span>Completar pago en Mercado Pago</span>
+                <Icon name="ArrowRightIcon" size={16} />
+              </>
+            )}
+          </button>
+          <Link
+            href="/checkout-payment"
+            className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-background hover:bg-muted px-4 py-2.5 text-xs font-semibold text-foreground transition-colors"
+          >
+            Elegir otro medio de pago (tarjeta o transferencia)
+          </Link>
+        </div>
       )}
     </Card>
   );
