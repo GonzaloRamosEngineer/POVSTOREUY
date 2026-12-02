@@ -18,6 +18,7 @@ type Props = {
   transactionId: string | null;
   canRetryPayment?: boolean;
   onRetryPayment?: () => void;
+  onChangePaymentMethod?: () => void;
   isRetrying?: boolean;
   retryError?: string | null;
 };
@@ -29,6 +30,7 @@ export default function PaymentCard({
   transactionId,
   canRetryPayment = false,
   onRetryPayment,
+  onChangePaymentMethod,
   isRetrying = false,
   retryError = null,
 }: Props) {
@@ -91,12 +93,22 @@ export default function PaymentCard({
               </>
             )}
           </button>
-          <Link
-            href="/checkout-payment?step=2"
-            className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-background hover:bg-muted px-4 py-2.5 text-xs font-semibold text-foreground transition-colors"
-          >
-            Elegir otro medio de pago (tarjeta o transferencia)
-          </Link>
+          {onChangePaymentMethod ? (
+            <button
+              type="button"
+              onClick={onChangePaymentMethod}
+              className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-background hover:bg-muted px-4 py-2.5 text-xs font-semibold text-foreground transition-colors"
+            >
+              Elegir otro medio de pago (tarjeta o transferencia)
+            </button>
+          ) : (
+            <Link
+              href="/checkout-payment?step=2"
+              className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-background hover:bg-muted px-4 py-2.5 text-xs font-semibold text-foreground transition-colors"
+            >
+              Elegir otro medio de pago (tarjeta o transferencia)
+            </Link>
+          )}
         </div>
       )}
     </Card>

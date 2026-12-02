@@ -244,6 +244,32 @@ const OrderConfirmationInteractive: React.FC = () => {
     }
   };
 
+  const handleChangePaymentMethod = () => {
+    if (order) {
+      try {
+        const deliveryMethod = isPickup(order) ? 'pickup' : 'delivery';
+        window.sessionStorage.setItem(
+          'povstore_checkout_draft',
+          JSON.stringify({
+            deliveryMethod,
+            customerInfo: {
+              email: order.customer_email || '',
+              fullName: order.customer_name || '',
+              phone: order.customer_phone || '',
+              document: '',
+              address: order.shipping_address || '',
+              city: order.shipping_city || '',
+              department: order.shipping_department || 'Montevideo',
+              neighborhood: order.shipping_neighborhood || '',
+              postalCode: order.shipping_postal_code || '',
+            },
+          })
+        );
+      } catch {}
+    }
+    router.push('/checkout-payment?step=2');
+  };
+
   // Meta Pixel — evento Purchase. Sólo cuando el pago está confirmado
   // (completed) y con el total real de la orden en UYU. Dedup por order.id
   // (localStorage) para no doblar la conversión ante refresh/re-render. El
@@ -373,6 +399,7 @@ const OrderConfirmationInteractive: React.FC = () => {
                 order.order_status !== 'cancelled'
               }
               onRetryPayment={handleRetryMercadoPago}
+              onChangePaymentMethod={handleChangePaymentMethod}
               isRetrying={isRetryingPayment}
               retryError={retryPaymentError}
             />

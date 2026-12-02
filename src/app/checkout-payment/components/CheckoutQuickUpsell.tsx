@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Icon from '@/components/ui/AppIcon';
 import { addToCart, type CartItem } from '@/lib/cart';
 import { resolvePriceTiers } from '@/lib/pricing/priceTiers';
+import { getSupabaseBrowserClient } from '@/lib/supabaseClient';
 
 interface AccessorySuggestion {
   id: string;
@@ -14,7 +15,6 @@ interface AccessorySuggestion {
   card_price: number | null;
   image_url: string;
   stock_count: number;
-  category?: string;
 }
 
 interface CheckoutQuickUpsellProps {
@@ -23,42 +23,41 @@ interface CheckoutQuickUpsellProps {
 }
 
 export default function CheckoutQuickUpsell({ cart, onCartUpdated }: CheckoutQuickUpsellProps) {
+  const supabase = useMemo(() => getSupabaseBrowserClient(), []);
   const [items, setItems] = useState<AccessorySuggestion[]>([]);
 
   useEffect(() => {
     let active = true;
-    fetch('/api/products')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!active || !data) return;
-        const list: any[] = Array.isArray(data) ? data : data?.products || [];
-        const accessories = list
-          .filter((p) => {
-            const cat = String(p?.category || '').toLowerCase();
-            const isAccessory = cat === 'accessories' || cat === 'accesorios' || cat === 'accesorio';
-            const inStock = Number(p?.stock_count ?? 0) > 0;
-            const isActive = p?.is_active !== false;
-            return isAccessory && inStock && isActive;
-          })
-          .map((p) => ({
-            id: String(p.id),
-            name: String(p.name || 'Accesorio'),
-            model: String(p.model || ''),
-            price: Number(p.price || 0),
-            cash_price: p.cash_price != null ? Number(p.cash_price) : null,
-            card_price: p.card_price != null ? Number(p.card_price) : null,
-            image_url: String(p.image_url || ''),
-            stock_count: Number(p.stock_count || 0),
-            category: p.category,
-          }));
-        setItems(accessories);
-      })
-      .catch(() => {});
+    (async () => {
+      const { data, error } = await supabase
+        .from('products')
+        .select('id, name, model, price, cash_price, card_price, image_url, stock_count')
+        .eq('is_active', true)
+        .eq('is_accessory', true)
+        .gt('stock_count', 0)
+        .order('price', { ascending: true })
+        .limit(8);
+
+      if (!active || error || !data) return;
+
+      setItems(
+        data.map((p: any) => ({
+          id: String(p.id),
+          name: String(p.name || 'Accesorio'),
+          model: String(p.model || ''),
+          price: Number(p.price || 0),
+          cash_price: p.cash_price != null ? Number(p.cash_price) : null,
+          card_price: p.card_price != null ? Number(p.card_price) : null,
+          image_url: String(p.image_url || ''),
+          stock_count: Number(p.stock_count || 0),
+        }))
+      );
+    })();
 
     return () => {
       active = false;
     };
-  }, []);
+  }, [supabase]);
 
   const cartIds = new Set(cart.map((c) => c.id));
   const suggestions = items.filter((acc) => !cartIds.has(acc.id)).slice(0, 3);
@@ -82,6 +81,7 @@ export default function CheckoutQuickUpsell({ cart, onCartUpdated }: CheckoutQui
       image: acc.image_url,
       alt: acc.name,
     });
+    window.dispatchEvent(new Event('cart-updated'));
     onCartUpdated();
   };
 
