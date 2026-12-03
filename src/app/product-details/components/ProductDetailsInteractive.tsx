@@ -60,6 +60,7 @@ interface ProductPack {
   includes: string[];
   images?: string[];
   video_url?: string | null;
+  video_first?: boolean;
   components?: ProductPackComponent[];
   badge?: PackBadge;
 }
@@ -311,8 +312,15 @@ export default function ProductDetailsInteractive({
             ]
           : [];
 
-      // Ponemos primero la portada del kit, enseguida su video (si tiene) y luego el resto
+      // Si el kit tiene activado video_first, el video abre en 1º lugar en la ficha; si no, va en 2º lugar.
       if (packImages.length > 0 || packVideoSlide.length > 0) {
+        if (selectedPack.video_first && packVideoSlide.length > 0) {
+          return [
+            ...packVideoSlide,
+            ...packImages,
+            ...galleryInitial,
+          ];
+        }
         const [firstPackImg, ...restPackImgs] = packImages;
         return [
           ...(firstPackImg ? [firstPackImg] : []),
@@ -466,7 +474,7 @@ export default function ProductDetailsInteractive({
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl sm:text-3xl font-heading font-black text-neutral-900 tracking-tight leading-tight">
-          {dbPacks.length > 0 ? product.name : currentName}
+          {selectedPack ? selectedPack.name : currentName}
         </h1>
 
         {currentStock <= 0 ? (
@@ -550,11 +558,6 @@ export default function ProductDetailsInteractive({
 
             {/* CAJA DE PRECIO ÚNICA Y CLARA (visible de una arriba del selector de kits) */}
             <div className="rounded-2xl bg-neutral-50/90 border border-neutral-200/80 p-4 sm:p-5 space-y-3">
-              {selectedPack && (
-                <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-400 -mb-1">
-                  Precio del {selectedPack.name}
-                </p>
-              )}
               <PriceBreakdown
                 tiers={currentTiers}
                 variant="detail"
@@ -786,9 +789,9 @@ export default function ProductDetailsInteractive({
         <div className="fixed inset-x-0 bottom-0 z-[85] bg-white/95 backdrop-blur-md border-t border-neutral-200 shadow-[0_-6px_24px_rgba(0,0,0,0.08)]">
           {/* Mobile: 2 filas prolijas para que el nombre del kit nunca se corte */}
           <div className="sm:hidden px-4 py-2.5 space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-extrabold text-neutral-900 truncate">
-                {selectedPack ? `${product.name} · ${selectedPack.name}` : product.name}
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[11px] font-extrabold text-neutral-900 leading-tight line-clamp-2">
+                {selectedPack ? selectedPack.name : product.name}
               </p>
               {dbPacks.length > 1 && (
                 <button
@@ -845,7 +848,7 @@ export default function ProductDetailsInteractive({
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <p className="text-sm font-extrabold text-neutral-900 truncate">
-                    {selectedPack ? `${product.name} · ${selectedPack.name}` : product.name}
+                    {selectedPack ? selectedPack.name : product.name}
                   </p>
                   {dbPacks.length > 1 && (
                     <button

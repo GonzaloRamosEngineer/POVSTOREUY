@@ -84,14 +84,14 @@ export default function ProductTable({
     <div className="overflow-hidden border border-neutral-200/80 rounded-xl bg-white">
       <div className="overflow-x-auto">
         <table className="min-w-full text-sm text-left">
-          <thead className="bg-neutral-50 border-b border-neutral-200 text-xs uppercase tracking-wider text-neutral-500">
+          <thead className="bg-neutral-50 border-b border-neutral-200 text-[11px] uppercase tracking-wider text-neutral-500">
             <tr>
-              <th className="py-3 px-4 font-semibold">Producto</th>
-              <th className="py-3 px-4 font-semibold">Dónde aparece</th>
-              <th className="py-3 px-4 font-semibold">Precio</th>
-              <th className="py-3 px-4 font-semibold text-center">Stock</th>
-              <th className="py-3 px-4 font-semibold">Estado</th>
-              <th className="py-3 px-4 font-semibold text-right">Acciones</th>
+              <th className="py-2.5 px-3.5 font-semibold">Producto</th>
+              <th className="py-2.5 px-3.5 font-semibold">Dónde aparece</th>
+              <th className="py-2.5 px-3.5 font-semibold">Precio</th>
+              <th className="py-2.5 px-3.5 font-semibold text-center">Stock</th>
+              <th className="py-2.5 px-3.5 font-semibold">Estado</th>
+              <th className="py-2.5 px-3.5 font-semibold text-right">Acciones</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-100">
@@ -106,12 +106,12 @@ export default function ProductTable({
               return (
                 <tr key={p.id} className="hover:bg-neutral-50/80 transition-colors">
                   {/* Producto + Foto */}
-                  <td className="py-3.5 px-4">
-                    <div className="flex items-center gap-3">
+                  <td className="py-2 px-3.5">
+                    <div className="flex items-center gap-2.5">
                       <button
                         type="button"
                         onClick={() => onEdit(p.id)}
-                        className="relative w-12 h-12 rounded-xl overflow-hidden border border-neutral-200 bg-white p-0.5 flex-shrink-0 hover:border-neutral-400 transition-colors"
+                        className="relative w-10 h-10 rounded-lg overflow-hidden border border-neutral-200 bg-white p-0.5 flex-shrink-0 hover:border-neutral-400 transition-colors"
                       >
                         {p.image_url ? (
                           // eslint-disable-next-line @next/next/no-img-element

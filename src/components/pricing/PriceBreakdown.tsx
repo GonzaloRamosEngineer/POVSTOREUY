@@ -1,4 +1,4 @@
-import { Landmark } from 'lucide-react';
+import { Landmark, Tag } from 'lucide-react';
 import type { PriceTiers } from '@/lib/pricing/priceTiers';
 import { priceMessages as msg } from '@/messages/priceMessages';
 
@@ -113,13 +113,14 @@ export default function PriceBreakdown({
           </p>
         )}
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="text-3xl sm:text-[36px] font-mono font-black text-neutral-900 tracking-tight leading-none">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[26px] sm:text-[36px] font-mono font-black text-neutral-900 tracking-tight leading-none whitespace-nowrap">
             $U {fmt(mainPrice)}
           </span>
           {savingsAmount > 0 && (
-            <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-neutral-200/75 text-neutral-700">
-              {msg.savings(fmt(savingsAmount))}
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wide bg-neutral-950 text-white shadow-sm whitespace-nowrap">
+              <Tag className="w-2.5 h-2.5 sm:w-3 sm:h-3 flex-shrink-0" aria-hidden="true" />
+              <span>{msg.savings(fmt(savingsAmount))}</span>
             </span>
           )}
         </div>
