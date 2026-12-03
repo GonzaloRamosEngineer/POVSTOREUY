@@ -14,6 +14,7 @@ import {
   isValidBadgeVariant,
   resolveBadgePresentation,
 } from '@/lib/pricing/badgeStyle';
+import ImageFramingModal from './ImageFramingModal';
 
 type Mode = 'create' | 'edit';
 type SimpleProduct = { id: string; name: string; stock_count?: number | null; is_active?: boolean };
@@ -61,6 +62,7 @@ includes: string[];
 images: string[];
 video_url?: string | null;
 video_first?: boolean;
+video_position?: number | null;
 show_on_home?: boolean;
 featured_in_menu?: boolean;
 stock?: number;
@@ -160,6 +162,12 @@ return {
     images: Array.isArray(rawPack?.images) ? rawPack.images.map((x: any) => String(x)).filter(Boolean) : [],
     video_url: typeof rawPack?.video_url === 'string' && rawPack.video_url.trim() ? rawPack.video_url.trim() : null,
     video_first: Boolean(rawPack?.video_first),
+    video_position:
+      rawPack?.video_position != null && Number.isFinite(Number(rawPack.video_position))
+        ? Math.max(0, Math.trunc(Number(rawPack.video_position)))
+        : rawPack?.video_first
+          ? 0
+          : null,
     show_on_home: Boolean(rawPack?.show_on_home),
     featured_in_menu: Boolean(rawPack?.featured_in_menu),
     // stock de packs es derivado (ver src/lib/packs/computePackStock.ts). Se mantiene en el shape
@@ -200,7 +208,13 @@ return {
     includes: Array.isArray(pack.includes) ? pack.includes.map((x) => String(x).trim()).filter(Boolean) : [],
     images: Array.isArray(pack.images) ? pack.images.map((x) => String(x).trim()).filter(Boolean) : [],
     video_url: typeof pack.video_url === 'string' && pack.video_url.trim() ? pack.video_url.trim() : null,
-    video_first: Boolean(pack.video_first),
+    video_first: pack.video_position != null ? pack.video_position === 0 : Boolean(pack.video_first),
+    video_position:
+      pack.video_position != null && Number.isFinite(Number(pack.video_position))
+        ? Math.max(0, Math.trunc(Number(pack.video_position)))
+        : pack.video_first
+          ? 0
+          : null,
     show_on_home: Boolean(pack.show_on_home),
     featured_in_menu: Boolean(pack.featured_in_menu),
     // pack.stock NO se persiste: el stock del kit es derivado de los componentes.
@@ -423,17 +437,46 @@ return (
 );
 };
 
-// --- GESTOR DE FOTOS POR PACK ---
+// --- GESTOR UNIFICADO DE FOTOS + VIDEO POR PACK (DRAG & DROP + ENCUADRE) ---
+type UnifiedPackMediaItem =
+  | { kind: 'image'; url: string; imageIndex: number }
+  | { kind: 'video'; url: string };
+
 const PackGalleryEditor = ({
 images,
 onChange,
 onUpload,
+videoUrl,
+videoPosition,
+onVideoPositionChange,
+onRemoveVideo,
 }: {
 images: string[];
 onChange: (newImages: string[]) => void;
 onUpload: (file: File) => Promise<string>;
+videoUrl?: string | null;
+videoPosition?: number | null;
+onVideoPositionChange?: (pos: number) => void;
+onRemoveVideo?: () => void;
 }) => {
 const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
+const [framingImageIdx, setFramingImageIdx] = useState<number | null>(null);
+
+const hasVideo = Boolean(videoUrl && videoUrl.trim());
+const clampedVideoPos = hasVideo
+  ? Math.max(0, Math.min(images.length, videoPosition != null ? videoPosition : Math.min(1, images.length)))
+  : -1;
+
+// Construimos lista unificada de fotos + video para arrastrar en cualquier posición
+const unifiedItems: UnifiedPackMediaItem[] = [];
+for (let i = 0; i <= images.length; i++) {
+  if (hasVideo && i === clampedVideoPos) {
+    unifiedItems.push({ kind: 'video', url: videoUrl!.trim() });
+  }
+  if (i < images.length) {
+    unifiedItems.push({ kind: 'image', url: images[i], imageIndex: i });
+  }
+}
 
 const handleFileDrop = async (e: React.DragEvent) => {
     e.preventDefault();
@@ -447,27 +490,45 @@ const handleFileDrop = async (e: React.DragEvent) => {
         newUrls.push(url);
     }
     }
-    onChange([...images, ...newUrls]);
+    if (newUrls.length > 0) {
+      onChange([...images, ...newUrls]);
+    }
 };
 
-const moveImage = (fromIdx: number, toIdx: number) => {
+const moveUnifiedItem = (fromIdx: number, toIdx: number) => {
     if (fromIdx === toIdx) return;
-    const newImages = [...images];
-    const [movedItem] = newImages.splice(fromIdx, 1);
-    newImages.splice(toIdx, 0, movedItem);
-    onChange(newImages);
+    const next = [...unifiedItems];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+
+    const nextImages: string[] = [];
+    let nextVideoPos = -1;
+    next.forEach((item) => {
+      if (item.kind === 'video') {
+        nextVideoPos = nextImages.length;
+      } else {
+        nextImages.push(item.url);
+      }
+    });
+
+    onChange(nextImages);
+    if (hasVideo && nextVideoPos >= 0 && onVideoPositionChange) {
+      onVideoPositionChange(nextVideoPos);
+    }
 };
 
 return (
     <div
     onDragOver={(e) => e.preventDefault()}
     onDrop={handleFileDrop}
-    className="border-2 border-dashed border-gray-200 rounded-xl p-4 bg-white hover:bg-gray-50 transition-colors"
+    className="border-2 border-dashed border-neutral-200 rounded-xl p-3.5 bg-white hover:bg-neutral-50/50 transition-colors"
     >
-    <div className="grid grid-cols-4 sm:grid-cols-6 gap-3">
-        {images.map((url, idx) => (
+    <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 gap-2.5">
+        {unifiedItems.map((item, idx) => {
+        const isFirstPhoto = item.kind === 'image' && item.imageIndex === 0;
+        return (
         <div
-            key={url + idx}
+            key={item.kind === 'video' ? 'pack-video-tile' : `${item.url}-${item.imageIndex}`}
             draggable
             onDragStart={(e) => {
             e.stopPropagation();
@@ -491,37 +552,78 @@ return (
             const draggedIdxStr = e.dataTransfer.getData('text/plain');
             if (draggedIdxStr) {
                 const fromIdx = parseInt(draggedIdxStr, 10);
-                if (!isNaN(fromIdx) && fromIdx !== idx) moveImage(fromIdx, idx);
+                if (!isNaN(fromIdx) && fromIdx !== idx) moveUnifiedItem(fromIdx, idx);
             }
             }}
-            className={`relative aspect-square rounded-lg overflow-hidden border bg-gray-50 cursor-move group transition-all ${
-            dragOverIdx === idx ? 'ring-2 ring-blue-500 scale-95 opacity-50' : ''
-            }`}
+            className={`relative aspect-square rounded-xl overflow-hidden border cursor-move group transition-all ${
+              item.kind === 'video'
+                ? 'border-neutral-900 bg-neutral-900'
+                : 'border-neutral-200 bg-white'
+            } ${dragOverIdx === idx ? 'ring-2 ring-sky-500 scale-95 opacity-60' : ''}`}
         >
-            <img src={url} className="w-full h-full object-cover pointer-events-none" alt="Pack preview" />
+            {/* Número de orden en galería */}
+            <span className="absolute top-1 left-1 z-20 px-1.5 py-0.5 rounded bg-black/70 text-white text-[9px] font-bold leading-none">
+              #{idx + 1}
+            </span>
 
-            {idx === 0 && (
-            <div className="absolute bottom-0 left-0 w-full bg-blue-600/80 backdrop-blur-md text-white text-[7px] sm:text-[8px] font-normal py-0.5 uppercase tracking-widest text-center z-10">
-                ⭐ Portada
+            {item.kind === 'video' ? (
+              <div className="w-full h-full flex flex-col items-center justify-center text-white gap-1 p-2 pointer-events-none">
+                <span className="w-8 h-8 rounded-full bg-red-600 flex items-center justify-center shadow">
+                  <Icon name="PlayIcon" size={16} className="text-white ml-0.5" variant="solid" />
+                </span>
+                <span className="text-[9px] font-extrabold uppercase tracking-wider text-white/90">
+                  Video
+                </span>
+              </div>
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={item.url} className="w-full h-full object-contain p-0.5 pointer-events-none" alt="Pack preview" />
+            )}
+
+            {isFirstPhoto && (
+            <div className="absolute bottom-0 left-0 w-full bg-neutral-900/85 backdrop-blur-md text-white text-[8px] font-bold py-0.5 uppercase tracking-wider text-center z-10 pointer-events-none">
+                ⭐ Portada Home
             </div>
+            )}
+
+            {item.kind === 'image' && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setFramingImageIdx(item.imageIndex);
+                }}
+                className="absolute bottom-5 right-1 z-20 px-1.5 py-0.5 rounded-md bg-white/95 hover:bg-neutral-900 text-neutral-800 hover:text-white border border-neutral-300 text-[9px] font-bold shadow-sm opacity-95 sm:opacity-0 sm:group-hover:opacity-100 transition-all"
+                title="Encuadrar en Zona Segura"
+              >
+                Encuadrar
+              </button>
             )}
 
             <button
             onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                onChange(images.filter((_, i) => i !== idx));
+                if (item.kind === 'video') {
+                  onRemoveVideo?.();
+                } else {
+                  onChange(images.filter((_, i) => i !== item.imageIndex));
+                }
             }}
-            className="absolute top-1 right-1 bg-red-600 text-white p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity z-20"
+            className="absolute top-1 right-1 bg-red-600 text-white p-1 rounded-full opacity-95 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity z-20"
             type="button"
+            title={item.kind === 'video' ? 'Quitar video' : 'Eliminar foto'}
             >
-            <Icon name="XMarkIcon" size={12} />
+            <Icon name="XMarkIcon" size={11} />
             </button>
         </div>
-        ))}
+        );
+        })}
 
-        <label className="aspect-square flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-lg cursor-pointer hover:border-blue-400 hover:text-blue-500 transition-all text-gray-400">
-        <Icon name="PlusIcon" size={24} />
+        <label className="aspect-square flex flex-col items-center justify-center border-2 border-dashed border-neutral-300 rounded-xl cursor-pointer hover:border-neutral-500 hover:text-neutral-700 transition-all text-neutral-400">
+        <Icon name="PlusIcon" size={22} />
+        <span className="text-[9px] font-semibold mt-0.5">Subir</span>
         <input
             type="file"
             multiple
@@ -535,9 +637,23 @@ return (
         />
         </label>
     </div>
-    <p className="text-[10px] text-gray-400 mt-3 text-center uppercase font-bold tracking-wider">
-        Arrastrá fotos para subirlas o mantené presionado para reordenar
+    <p className="text-[10px] text-neutral-400 mt-2.5 text-center font-medium">
+        Arrastrá fotos o el video para elegir el orden exacto en la ficha · Tocá <strong>Encuadrar</strong> en cualquier foto para ajustarla a la Zona Segura.
     </p>
+
+    {framingImageIdx !== null && images[framingImageIdx] && (
+      <ImageFramingModal
+        imageUrl={images[framingImageIdx]}
+        title={`Encuadrar foto #${framingImageIdx + 1} del kit`}
+        onClose={() => setFramingImageIdx(null)}
+        onSave={async (framedFile) => {
+          const newUrl = await onUpload(framedFile);
+          const nextImages = [...images];
+          nextImages[framingImageIdx] = newUrl;
+          onChange(nextImages);
+        }}
+      />
+    )}
     </div>
 );
 };
@@ -557,6 +673,7 @@ showSafeZone?: boolean;
 }) => {
 const [uploading, setUploading] = useState(false);
 const [guideVisible, setGuideVisible] = useState(showSafeZone);
+const [framingOpen, setFramingOpen] = useState(false);
 
 const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files?.length) return;
@@ -575,18 +692,27 @@ return (
     <div className="bg-white p-4 rounded-xl border border-neutral-200 shadow-xs group h-full flex flex-col">
     <div className="flex items-center justify-between gap-2 mb-2">
         {label && <label className="block text-[10px] sm:text-xs font-bold uppercase text-neutral-500">{label}</label>}
-        {showSafeZone && previewUrl && (
-            <button
-                type="button"
-                onClick={() => setGuideVisible((v) => !v)}
-                className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border transition-colors ${
-                    guideVisible
-                        ? 'bg-neutral-900 text-white border-neutral-900'
-                        : 'bg-neutral-50 text-neutral-600 border-neutral-200 hover:bg-neutral-100'
-                }`}
-            >
-                {guideVisible ? 'Ocultar guía' : 'Ver guía'}
-            </button>
+        {showSafeZone && previewUrl && !previewUrl.endsWith('.mp4') && (
+            <div className="flex items-center gap-1.5">
+                <button
+                    type="button"
+                    onClick={() => setFramingOpen(true)}
+                    className="px-2 py-0.5 rounded-md text-[10px] font-bold border border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100 transition-colors"
+                >
+                    Encuadrar
+                </button>
+                <button
+                    type="button"
+                    onClick={() => setGuideVisible((v) => !v)}
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border transition-colors ${
+                        guideVisible
+                            ? 'bg-neutral-900 text-white border-neutral-900'
+                            : 'bg-neutral-50 text-neutral-600 border-neutral-200 hover:bg-neutral-100'
+                    }`}
+                >
+                    {guideVisible ? 'Ocultar guía' : 'Ver guía'}
+                </button>
+            </div>
         )}
     </div>
     {previewUrl ? (
@@ -651,8 +777,18 @@ return (
     )}
     {showSafeZone && (
         <p className="mt-2 text-[11px] text-neutral-500 leading-snug">
-            <strong>Recomendado:</strong> cuadrada 1:1 (1200×1200 px, JPG/PNG/WebP) con el producto centrado dentro del recuadro azul. Se optimiza automáticamente al subir (~150 KB).
+            <strong>Recomendado:</strong> cuadrada 1:1 (1200×1200 px, JPG/PNG/WebP). Usá <strong>Encuadrar</strong> para ajustar tamaño, posición y fondo dentro de la Zona Segura.
         </p>
+    )}
+    {framingOpen && previewUrl && (
+        <ImageFramingModal
+            imageUrl={previewUrl}
+            title="Encuadrar portada principal"
+            onClose={() => setFramingOpen(false)}
+            onSave={async (framedFile) => {
+                await onUpload(framedFile);
+            }}
+        />
     )}
     </div>
 );
@@ -2118,31 +2254,47 @@ return (
                       images={pack.images || []}
                       onChange={(newImgs) => updatePack(idx, 'images', newImgs)}
                       onUpload={uploadToSupabase}
+                      videoUrl={pack.video_url}
+                      videoPosition={
+                        pack.video_position != null
+                          ? pack.video_position
+                          : pack.video_first
+                            ? 0
+                            : null
+                      }
+                      onVideoPositionChange={(pos) => {
+                        setForm((s) => {
+                          const nextPacks = [...s.packs];
+                          nextPacks[idx] = {
+                            ...nextPacks[idx],
+                            video_position: pos,
+                            video_first: pos === 0,
+                          };
+                          return { ...s, packs: nextPacks };
+                        });
+                      }}
+                      onRemoveVideo={() => {
+                        setForm((s) => {
+                          const nextPacks = [...s.packs];
+                          nextPacks[idx] = {
+                            ...nextPacks[idx],
+                            video_url: null,
+                            video_first: false,
+                            video_position: null,
+                          };
+                          return { ...s, packs: nextPacks };
+                        });
+                      }}
                     />
                   </div>
 
                   <VideoSourceField
                     label={`🎬 Video de ${pack.name || `Kit #${idx + 1}`} (opcional)`}
-                    helperText="Al elegir este kit en la tienda, aparece su video directo en la galería."
+                    helperText="Al cargar un video, aparece arriba en la galería para que lo arrastres a la posición que quieras (#1, #2, #3...)."
                     value={pack.video_url || ''}
                     onChange={(url) => updatePack(idx, 'video_url', url || null)}
                     onUploadFile={uploadToSupabase}
                   />
-
-                  {pack.video_url && pack.video_url.trim() && (
-                    <label className="flex items-center gap-2.5 cursor-pointer bg-neutral-50 border border-neutral-200 px-3 py-2 rounded-xl hover:bg-neutral-100/70 transition-colors">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(pack.video_first)}
-                        onChange={(e) => updatePack(idx, 'video_first', e.target.checked)}
-                        className="w-4 h-4 rounded text-neutral-900 border-neutral-300"
-                      />
-                      <span className="text-xs font-semibold text-neutral-800">
-                        Mostrar video primero al abrir la ficha{' '}
-                        <span className="font-normal text-neutral-500">(en el Home sigue saliendo la foto)</span>
-                      </span>
-                    </label>
-                  )}
                 </div>
                 )}
 

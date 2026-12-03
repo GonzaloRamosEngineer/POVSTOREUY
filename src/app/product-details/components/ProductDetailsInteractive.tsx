@@ -61,6 +61,7 @@ interface ProductPack {
   images?: string[];
   video_url?: string | null;
   video_first?: boolean;
+  video_position?: number | null;
   components?: ProductPackComponent[];
   badge?: PackBadge;
 }
@@ -312,20 +313,21 @@ export default function ProductDetailsInteractive({
             ]
           : [];
 
-      // Si el kit tiene activado video_first, el video abre en 1º lugar en la ficha; si no, va en 2º lugar.
+      // Insertamos el video del kit en la posición exacta elegida con drag & drop (video_position)
       if (packImages.length > 0 || packVideoSlide.length > 0) {
-        if (selectedPack.video_first && packVideoSlide.length > 0) {
-          return [
-            ...packVideoSlide,
-            ...packImages,
-            ...galleryInitial,
-          ];
+        const mergedPackSlides = [...packImages];
+        if (packVideoSlide.length > 0) {
+          const rawPos =
+            selectedPack.video_position != null && Number.isFinite(Number(selectedPack.video_position))
+              ? Math.trunc(Number(selectedPack.video_position))
+              : selectedPack.video_first
+                ? 0
+                : Math.min(1, mergedPackSlides.length);
+          const clampedPos = Math.max(0, Math.min(mergedPackSlides.length, rawPos));
+          mergedPackSlides.splice(clampedPos, 0, packVideoSlide[0]);
         }
-        const [firstPackImg, ...restPackImgs] = packImages;
         return [
-          ...(firstPackImg ? [firstPackImg] : []),
-          ...packVideoSlide,
-          ...restPackImgs,
+          ...mergedPackSlides,
           ...galleryInitial,
           ...(packVideoSlide.length === 0 ? productVideoSlide : []),
         ];
