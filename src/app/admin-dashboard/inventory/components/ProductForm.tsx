@@ -159,6 +159,7 @@ return {
     includes: Array.isArray(rawPack?.includes) ? rawPack.includes.map((x: any) => String(x)) : [],
     images: Array.isArray(rawPack?.images) ? rawPack.images.map((x: any) => String(x)).filter(Boolean) : [],
     video_url: typeof rawPack?.video_url === 'string' && rawPack.video_url.trim() ? rawPack.video_url.trim() : null,
+    video_first: Boolean(rawPack?.video_first),
     show_on_home: Boolean(rawPack?.show_on_home),
     featured_in_menu: Boolean(rawPack?.featured_in_menu),
     // stock de packs es derivado (ver src/lib/packs/computePackStock.ts). Se mantiene en el shape
@@ -199,6 +200,7 @@ return {
     includes: Array.isArray(pack.includes) ? pack.includes.map((x) => String(x).trim()).filter(Boolean) : [],
     images: Array.isArray(pack.images) ? pack.images.map((x) => String(x).trim()).filter(Boolean) : [],
     video_url: typeof pack.video_url === 'string' && pack.video_url.trim() ? pack.video_url.trim() : null,
+    video_first: Boolean(pack.video_first),
     show_on_home: Boolean(pack.show_on_home),
     featured_in_menu: Boolean(pack.featured_in_menu),
     // pack.stock NO se persiste: el stock del kit es derivado de los componentes.
